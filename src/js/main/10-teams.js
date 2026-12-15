@@ -1,0 +1,61 @@
+/* ============================================================================
+   7. TEAMS & WORLD GENERATION  (MULTI-MAP)
+   ========================================================================== */
+const TEAMS = [
+  { name: 'Red', bed: 13, wool: 9, x: -42, z: -42, hex: 0xb02e26 },
+  { name: 'Blue', bed: 14, wool: 10, x: 42, z: -42, hex: 0x3c44aa },
+  { name: 'Green', bed: 15, wool: 11, x: -42, z: 42, hex: 0x5e7c16 },
+  { name: 'Yellow', bed: 16, wool: 12, x: 42, z: 42, hex: 0xfed83d }
+];
+/* Map generators mutate the shared team records (x/z, spawn, bed, shops).
+   Keep the built-in layout so switching back to a standard map restores it. */
+const TEAM_DEFAULTS = TEAMS.map(t => ({ x: t.x, z: t.z }));
+let PLAYER_TEAM = TEAMS[0];
+const teamBedBroken = {}; for (const t of TEAMS) teamBedBroken[t.name] = false;
+const teamUpgrades = {}; for (const t of TEAMS) teamUpgrades[t.name] = { sharpness: 0, protection: 0, haste: 0 };
+/* Team upgrades are shared state, so every client applies the same tier. The
+   purchase message is broadcast and the host also folds the current levels
+   into the retained lobby snapshot for late joiners. */
+const teamStats = {}; for (const t of TEAMS) teamStats[t.name] = { kills: 0, deaths: 0, beds: 0, finals: 0 };
+function teamNameFromPlayerName(name) {
+  if (!name) return null;
+  if (name === NET.myName) return PLAYER_TEAM.name;
+  for (const [, p] of NET.players) if (p.name === name && p.team) return p.team;
+  for (const rp of remotePlayers) if (rp.name === name && rp.teamName) return rp.teamName;
+  return null;
+}
+function recordDeath(victimTeam, killerName, final) {
+  if (teamStats[victimTeam]) teamStats[victimTeam].deaths++;
+  const kt = teamNameFromPlayerName(killerName);
+  if (kt && kt !== victimTeam && teamStats[kt]) {
+    teamStats[kt].kills++;
+    if (final) teamStats[kt].finals++;
+  }
+  updateScoreboard();
+  updateStatusBar();
+  if (NET.mode === 'host') publishLobbyStateSoon();
+}
+function recordBedBreak(byTeam, victimTeam) {
+  if (teamStats[byTeam]) teamStats[byTeam].beds++;
+  updateScoreboard();
+}
+function reportLocalDeath(killerName, final) {
+  recordDeath(PLAYER_TEAM.name, killerName, !!final);
+  netSend({ t: 'death', team: PLAYER_TEAM.name, killer: killerName || null, final: !!final });
+  SFX.death();
+}
+let _lastScoreboardHTML = '';
+function updateScoreboard() {
+  const el = document.getElementById('scoreboard');
+  if (!el) return;
+  let html = '<div class="sb-title">SCOREBOARD</div>';
+  for (const team of TEAMS) {
+    const s = teamStats[team.name] || { kills: 0, deaths: 0, beds: 0, finals: 0 };
+    const hex = '#' + team.hex.toString(16).padStart(6, '0');
+    const stats = gameMode === 'pvp' ? `K ${s.kills} · D ${s.deaths}` : `K ${s.kills} · D ${s.deaths} · B ${s.beds} · F ${s.finals}`;
+    html += `<div class="sb-row"><span class="sb-team" style="color:${hex}">${team.name}</span><span class="sb-stats">${stats}</span></div>`;
+  }
+  if (html === _lastScoreboardHTML) return;
+  _lastScoreboardHTML = html;
+  el.innerHTML = html;
+}

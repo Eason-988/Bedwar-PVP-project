@@ -1,0 +1,119 @@
+/* ---- In-game layout on touch devices ---- */
+body.touch #leftPanel{left:6px;top:6px;gap:4px;max-width:176px}
+body.touch #info{display:none!important}
+body.touch #statusBar{font-size:9px;line-height:1.45;padding:4px 6px;min-width:118px}
+body.touch #statusBar .team-row{gap:4px;padding:0}
+body.touch #statusBar .team-dot{width:7px;height:7px}
+body.touch #scoreboard{font-size:9px;line-height:1.45;padding:5px 7px;min-width:132px}
+body.touch #scoreboard .sb-title{font-size:8px;letter-spacing:1px;margin-bottom:2px}
+body.touch #scoreboard .sb-stats{font-size:8px}
+body.touch #pingMeter{font-size:9px;padding:3px 6px;gap:4px}
+body.touch #pingMeter .ping-bars{height:9px}
+body.touch #netBadge,body.touch #devBadge{font-size:8px;padding:3px 6px;letter-spacing:.5px}
+body.touch #eventLog{right:6px;top:6px;font-size:9px;line-height:1.35;max-width:210px}
+body.touch #eventLog .ev{padding:2px 6px;margin-bottom:2px}
+body.touch .gen-label{font-size:9px;padding:2px 5px}
+
+/* Text chat needs a keyboard, so the mobile HUD shows messages in #msg only. */
+body.touch #chatPanel,body.touch #chatHint,body.touch #chatInputWrap{display:none!important}
+
+/* Compact hotbar + health, centered so they never collide with the thumb zones. */
+body.touch #hotbar{left:50%;bottom:4px;gap:2px;padding:3px;z-index:71}
+body.touch .slot{width:30px;height:30px;border-width:1px}
+body.touch .slot .icon{width:20px;height:20px;background-size:contain}
+body.touch .slot .cnt{font-size:9px;right:1px;bottom:0}
+body.touch #offhandSlot{bottom:4px;left:calc(50% - 189px);width:34px;height:34px;z-index:71}
+body.touch #offhandSlot .icon{width:22px;height:22px;background-size:contain}
+body.touch #offhandSlot .oh-label{font-size:7px;bottom:-10px}
+
+body.touch #healthBar{left:50%;bottom:44px;transform:translateX(-50%);z-index:71}
+body.touch #healthBar canvas{max-width:min(212px,54vw);height:auto}
+body.touch #effectDisplay{left:8px;bottom:140px;font-size:9px;padding:3px 7px}
+body.touch #crosshair{width:18px;height:18px}
+
+/* Right-hand action cluster: no more squeezing / overlapping. */
+body.touch .touch-btn{font-size:10px;letter-spacing:.5px;z-index:65}
+body.touch #tbMine{right:10px;bottom:10px;width:64px;height:64px;font-size:11px}
+body.touch #tbPlace{right:80px;bottom:14px;width:54px;height:54px}
+body.touch #tbJump{right:10px;bottom:80px;width:52px;height:52px}
+body.touch #tbSneak{right:68px;bottom:80px;width:46px;height:46px}
+body.touch #tbInv{right:120px;bottom:82px;width:42px;height:42px;font-size:9px}
+
+/* Left thumb stick, slightly smaller on phones. */
+body.touch #touchStickBase{left:12px;bottom:12px;width:118px;height:118px}
+body.touch #touchStickKnob{width:50px;height:50px;margin:-25px 0 0 -25px}
+
+/* Contextual use button: only shown when aiming at a shop / upgrade / chest. */
+#tbInteract{left:50%;top:50%;width:62px;height:62px;display:none;z-index:66;font-size:10px;background:rgba(18,104,76,.84);border-color:#7ff5e8;color:#e8fff7;transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(0,0,0,.35),0 0 18px rgba(127,245,232,.55);animation:tbPulse 1.5s ease-in-out infinite}
+#tbInteract.show{display:flex}
+#tbInteract:active{transform:translate(-50%,-50%) scale(.94)}
+@keyframes tbPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.06)}}
+
+/* Buttons only disappear while a GUI panel is actually open. */
+body.menu-open #touchControls{pointer-events:none}
+body.menu-open #touchStickZone,body.menu-open #touchLookZone{pointer-events:none}
+body.menu-open #touchControls .touch-btn,body.menu-open #tbInteract{opacity:0;pointer-events:none}
+body.menu-open #touchStickBase,body.menu-open #touchStickKnob{opacity:.15}
+
+/* Skin / settings buttons must sit above the transparent touch zones. */
+body.touch #skinPanel{right:8px;bottom:146px;flex-direction:column;align-items:flex-end;gap:4px;z-index:75}
+body.touch #skinPanel button{font-size:9px;padding:5px 9px;letter-spacing:1px;background:rgba(10,20,34,.72);border-width:1px}
+body.touch #fsBtn{padding:5px 7px}
+#fsBtn.on{background:rgba(127,245,232,.28);border-color:#7ff5e8;color:#7ff5e8}
+body.touch #skinToast{right:auto;left:50%;top:auto;bottom:60px;transform:translateX(-50%);font-size:9px}
+body.touch #settingsPanel{right:8px;bottom:auto;top:8px;width:min(300px,calc(var(--app-vw) - 16px));max-height:calc(var(--app-vh) - 16px);overflow-y:auto;z-index:80;font-size:11px;padding:10px 12px;touch-action:pan-y}
+body.touch #settingsPanel h3{font-size:10px;margin-bottom:6px}
+body.touch #settingsPanel label{margin:6px 0 2px}
+body.touch #settingsPanel input[type=range]{height:22px}
+body.touch #settingsPanel .set-hint{display:none}
+
+/* Start / click-to-play overlay scales down, and is dismissed on tap. */
+body.touch #hint{z-index:66;font-size:11px;padding:14px 18px;line-height:1.7}
+body.touch #hint b{font-size:14px;letter-spacing:2px}
+
+/* Portrait safety: keep the hotbar clear of the thumb cluster. */
+@media (orientation:portrait){
+  body.touch #touchStickBase{left:10px;bottom:96px;width:108px;height:108px}
+  body.touch #touchStickKnob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  body.touch #hotbar{gap:1px;padding:2px;bottom:4px}
+  body.touch .slot{width:23px;height:23px}
+  body.touch .slot .icon{width:15px;height:15px}
+  body.touch .slot .cnt{font-size:8px}
+  body.touch #offhandSlot{left:calc(50% - 145px);width:28px;height:28px}
+  body.touch #offhandSlot .icon{width:18px;height:18px}
+  body.touch 
+  
+  body.touch #tbMine{width:56px;height:56px;right:8px;bottom:8px;font-size:10px}
+  body.touch #tbPlace{width:46px;height:46px;right:64px;bottom:70px}
+  body.touch #tbJump{width:48px;height:48px;right:8px;bottom:122px}
+  body.touch #tbSneak{width:44px;height:44px;right:8px;bottom:70px}
+  body.touch #tbInv{width:40px;height:40px;right:64px;bottom:126px}
+  body.touch #healthBar{bottom:38px}
+  body.touch #healthBar canvas{max-width:min(160px,42vw)}
+  body.touch #effectDisplay{bottom:214px}
+  body.touch #skinPanel{right:6px;bottom:auto;top:34px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:calc(100vw - 200px)}
+  body.touch #eventLog{right:6px;top:112px}
+}
+/* Very narrow portrait phones: keep the hotbar corner clear of MINE. */
+@media (max-width:340px) and (orientation:portrait){
+  body.touch .slot{width:20px;height:20px}
+  body.touch .slot .icon{width:14px;height:14px}
+  body.touch #offhandSlot{left:calc(50% - 126px);width:24px;height:24px}
+  body.touch #offhandSlot .icon{width:15px;height:15px}
+  body.touch #tbMine{right:6px;bottom:6px;width:52px;height:52px}
+}
+
+/* GUI panels: fit small landscape screens. */
+.panel-close{position:absolute;top:-6px;right:-6px;width:30px;height:30px;line-height:26px;text-align:center;background:#8b8b8b;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #555;color:#3f3f3f;font-size:20px;font-weight:bold;cursor:pointer;z-index:6}
+.panel-close:hover{background:#b8b8b8;color:#000}
+body.touch .panel-close{width:46px;height:46px;line-height:42px;font-size:24px;top:-9px;right:-9px}
+body.touch #shopClose,body.touch #upgradeClose{width:42px;height:42px;line-height:38px;font-size:22px;right:2px;top:2px}
+@media (max-height:560px){
+  #inventory{transform:translate(-50%,-50%) scale(.62)}
+  #chestPanel{transform:translate(-50%,-50%) scale(.62)}
+  #matchOverlay{padding:18px 30px}
+  #matchOverlay h2{font-size:20px;letter-spacing:3px}
+  #deadOverlay{padding:18px 30px}
+  #countdownOverlay .cd-num{font-size:44px}
+}
+

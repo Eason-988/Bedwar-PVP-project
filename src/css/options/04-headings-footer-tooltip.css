@@ -1,0 +1,66 @@
+/* ---- section headings, notes, key rows ---------------------------------- */
+#mc-options-root .mc-section{
+  display:flex;align-items:center;gap:calc(5px * var(--mc-gui));
+  margin:calc(4px * var(--mc-gui)) 0 calc(1px * var(--mc-gui));
+  font-size:.88em;color:#ffff55;
+  text-shadow:calc(1px * var(--mc-gui)) calc(1px * var(--mc-gui)) 0 #3f3f00;
+  white-space:nowrap;
+}
+#mc-options-root .mc-section:after{
+  content:'';flex:1 1 auto;height:calc(2px * var(--mc-gui));
+  background:linear-gradient(90deg,rgba(255,255,85,.55),rgba(255,255,85,.06));
+}
+#mc-options-root .mc-note{
+  font-size:.74em;line-height:1.7;color:#a8a8b8;
+  padding:calc(2px * var(--mc-gui)) calc(3px * var(--mc-gui));
+}
+#mc-options-root .mc-note.mc-warn{color:#ff7070;text-shadow:calc(1px * var(--mc-gui)) calc(1px * var(--mc-gui)) 0 #3a0000}
+#mc-options-root .mc-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+  gap:calc(4px * var(--mc-gui));align-items:center;
+}
+#mc-options-root .mc-row-label{
+  font-size:.82em;line-height:1.4;color:#e8e8f0;
+  text-shadow:calc(1px * var(--mc-gui)) calc(1px * var(--mc-gui)) 0 #000;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  padding-left:calc(2px * var(--mc-gui));
+}
+#mc-options-root .mc-row .mc-btn{width:calc(86px * var(--mc-gui))}
+#mc-options-root .mc-mini{
+  width:var(--mc-btn-h);height:var(--mc-btn-h);padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border:calc(1px * var(--mc-gui)) solid #000;background:#6f6f6f;cursor:pointer;
+  box-shadow:inset calc(2px * var(--mc-gui)) calc(2px * var(--mc-gui)) 0 #a9a9a9,inset calc(-2px * var(--mc-gui)) calc(-2px * var(--mc-gui)) 0 #474747;
+  font-size:.8em;line-height:1;
+}
+#mc-options-root .mc-mini:hover{background:#8798ac}
+#mc-options-root .mc-mini:active{box-shadow:inset calc(-2px * var(--mc-gui)) calc(-2px * var(--mc-gui)) 0 #9a9a9a,inset calc(2px * var(--mc-gui)) calc(2px * var(--mc-gui)) 0 #3d3d3d}
+
+/* duplicate key bindings turn the whole key button red, like vanilla's alert */
+#mc-options-root .mc-key.mc-conflict{
+  color:#ff6666;background:#5c2323;
+  border-color:#c04040;
+  box-shadow:inset calc(2px * var(--mc-gui)) calc(2px * var(--mc-gui)) 0 #ff9a9a,inset calc(-2px * var(--mc-gui)) calc(-2px * var(--mc-gui)) 0 #3a0c0c;
+  animation:mc-conflict-blink 1.1s steps(2,end) infinite;
+}
+#mc-options-root .mc-key.mc-conflict:hover{background:#773030}
+@keyframes mc-conflict-blink{0%,60%{filter:brightness(1)}61%,100%{filter:brightness(1.28)}}
+
+/* ---- footer buttons ----------------------------------------------------- */
+#mc-options-root .mc-footer-row{display:grid;grid-template-columns:1fr 1fr;gap:calc(4px * var(--mc-gui));width:100%}
+#mc-options-root .mc-footer-row .mc-btn{height:calc(20px * var(--mc-gui))}
+#mc-options-root .mc-footer-row .mc-full-btn{grid-column:1 / -1;width:calc(50% + 2px);justify-self:center}
+
+/* ---- layer 104: delayed vanilla tooltip --------------------------------- */
+#mc-options-tooltip{
+  position:fixed;left:0;top:0;z-index:104;display:none;pointer-events:none;
+  max-width:calc(170px * var(--mc-gui));
+  padding:calc(4px * var(--mc-gui)) calc(6px * var(--mc-gui));
+  background:#100010;border:calc(1px * var(--mc-gui)) solid #5000ff;
+  box-shadow:inset 0 0 0 calc(1px * var(--mc-gui)) #1b003a,0 calc(4px * var(--mc-gui)) calc(10px * var(--mc-gui)) rgba(0,0,0,.55);
+  color:#fff;font-size:.82em;line-height:1.7;
+  text-shadow:calc(1px * var(--mc-gui)) calc(1px * var(--mc-gui)) 0 #000;
+  white-space:normal;word-break:break-word;
+}
+#mc-options-tooltip.mc-show{display:block}
+

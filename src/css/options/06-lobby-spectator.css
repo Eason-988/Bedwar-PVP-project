@@ -1,0 +1,18 @@
+/* ---- v7.8: persistent lobby, spectator kit, post-match countdown ---- */
+#lobbyPlayers{margin-top:12px;display:none}
+#lobbyPlayers .lp-title{font-size:10px;letter-spacing:2px;color:#5f7099;text-align:center;margin-bottom:6px}
+#lobbyPlayers .lp-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#lobbyPlayers .lp-row{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid #2f3a5c;font-size:12px;letter-spacing:.5px;color:#e6f0ff}
+#lobbyPlayers .lp-row .lp-dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+#lobbyPlayers .lp-row .lp-host{font-size:9px;color:#ffd966;border:1px solid rgba(255,217,102,.45);border-radius:3px;padding:1px 4px;letter-spacing:1px}
+#lobbyPlayers .lp-row .lp-team{font-size:10px;color:#9fb4d9}
+#lobbyPlayers .lp-row .lp-you{color:#7ff5e8}
+#spectateLeaveBtn{margin-top:8px;pointer-events:auto;font-family:inherit;font-size:11px;font-weight:bold;letter-spacing:2px;color:#fff;background:rgba(170,40,40,.85);border:2px solid rgba(255,255,255,.5);border-radius:5px;padding:7px 16px;cursor:pointer}
+#spectateLeaveBtn:hover{background:rgba(220,60,60,.95);border-color:#fff}
+#spectateStatus{display:block;margin-top:3px;font-size:10px;letter-spacing:2px;color:#ff9a9a}
+#matchCountdown{margin-top:12px;font-size:13px;letter-spacing:2px;color:#7ff5e8}
+.mo-btns{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.mo-btns button{margin-top:0!important}
+#matchSpectateBtn{background:#4ac7b8!important;color:#062a26!important}
+#matchSpectateBtn:hover{background:#7ff5e8!important}
+

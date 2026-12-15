@@ -1,0 +1,99 @@
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="cooldownBar"><div id="cooldownFill"></div><div id="cooldownTick"></div></div>
+  <div id="bowChargeWrap"><div id="bowChargeFill"></div></div>
+  <div id="leftPanel">
+    <div id="pingMeter" class="ping-idle"><span class="ping-bars"><i></i><i></i><i></i><i></i></span><span id="pingText">PING -- ms</span></div>
+    <div id="info">
+      <div><span class="k">WASD</span> move &nbsp; <span class="k">Space</span> jump</div>
+      <div><span class="k">Shift</span> sneak &nbsp; <span class="k">Ctrl</span>/2x W sprint</div>
+      <div><span class="k">LMB</span> mine/attack &nbsp; <span class="k">RMB</span> place/use/eat/shoot/throw</div>
+      <div><span class="k">RMB</span> hold a sword to block (20% less damage)</div>
+      <div><span class="k">F</span> swap off-hand &nbsp; <span class="k">Q</span> drop &nbsp; <span class="k">E</span> inventory/shop &nbsp; <span class="k">F5</span> camera &nbsp; <span class="k">1-9</span> hotbar</div>
+      <div><span class="k">T</span> chat &nbsp; <span class="k">P</span> skin (outside chat)</div>
+      <div><span class="k">/developer</span> unlock testing commands in chat</div>
+    </div>
+    <div id="statusBar"></div>
+    <div id="scoreboard"></div>
+    <div id="netBadge" class="net-off">not connected</div>
+    <div id="devBadge">DEVELOPER MODE</div>
+  </div>
+  <div id="eventLog"></div>
+  <div id="msg"></div>
+  <div id="healthBar"><canvas id="armorCanvas" width="222" height="18"></canvas><canvas id="healthCanvas" width="222" height="22"></canvas></div>
+  <div id="effectDisplay"></div>
+  <div id="hotbar"></div>
+  <div id="offhandSlot"><div class="icon"></div><span class="cnt"></span><span class="oh-label">OFF</span></div>
+  <div id="inventory"><div class="panel-close" id="invClose">&times;</div><h3>INVENTORY</h3><div id="invTop"><div id="invLeft"><div id="armorSlots"></div><div id="invOffhandWrap"><div id="invOffhand" class="slot"><div class="icon"></div><div class="cnt"></div></div><span class="inv-off-label">OFF-HAND</span></div><div id="invPreview"></div></div></div><div class="grid" id="invGrid"></div><div class="grid" id="invHotbar"></div></div>
+  <div id="chestPanel"><div class="panel-close" id="chestClose">&times;</div><h3 id="chestTitle">CHEST</h3><div id="chestGrid"></div><div class="chest-sub">YOUR INVENTORY</div><div id="chestInvGrid"></div><div id="chestHotGrid"></div><div class="chest-hint">Click to move stacks &middot; Shift-click to transfer &middot; E to close</div></div>
+  <div id="shop">
+    <div class="gui-head"><span class="gui-title">ITEM SHOP</span><div id="shopClose">&times;</div></div>
+    <div class="gui-grid" id="shopGrid"></div>
+    <div class="cat-bar" id="shopCats"></div>
+    <div class="gui-res" id="shopRes"></div>
+    <div class="gui-foot">Hover an item for details &middot; Click to purchase</div>
+  </div>
+  <div id="upgradeShop">
+    <div class="gui-head"><span class="gui-title">TEAM UPGRADES</span><div id="upgradeClose">&times;</div></div>
+    <div class="gui-grid" id="upgradeGrid"></div>
+    <div class="gui-res" id="upgradeRes"></div>
+    <div class="gui-foot">Purchases upgrade your whole team &middot; Paid with diamonds</div>
+  </div>
+  <div id="cursorItem"></div>
+  <div id="lobbyHud">
+    <div class="lh-title">VOXEL LOUNGE</div>
+    <div class="lh-sub" id="lobbyHudSub">Right-click the Match Master to choose a mode and map · WASD to explore · T to chat</div>
+    <div class="lh-sub" id="lobbyHudStatus" style="color:#ffd966"></div>
+    <div class="lh-room" id="lobbyHudRoom"></div>
+    <button id="lobbyLeaveBtn" type="button">LEAVE ROOM</button>
+  </div>
+  <div id="matchConfig">
+    <div class="gui-head"><span class="gui-title">MATCH SETUP</span><div id="matchConfigClose">&times;</div></div>
+    <div id="matchConfigBody">
+      <div class="mc-label">GAME MODE <span class="mc-only-host">(host)</span></div>
+      <div class="map-grid" id="mcModeGrid"></div>
+      <div id="mcMapSection">
+        <div class="mc-label">MAP <span class="mc-only-host">(host)</span></div>
+        <div class="map-grid" id="mcMapGrid"></div>
+      </div>
+      <div class="mc-label">YOUR TEAM</div>
+      <div class="team-grid" id="mcTeamGrid"></div>
+      <div id="mcBotSection">
+        <div class="mc-label">BOTS <span class="mc-only-host">(host)</span></div>
+        <div class="mc-bot-row">
+          <label for="mcBotCount">COUNT</label>
+          <select id="mcBotCount"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+          <label for="mcBotDiff">SKILL</label>
+          <select id="mcBotDiff"><option value="0">Easy</option><option value="1">Normal</option><option value="2">Hard</option><option value="3">Insane</option></select>
+        </div>
+      </div>
+      <div id="mcHostNote"></div>
+    </div>
+    <div class="mc-actions">
+      <button class="lobby-btn" id="mcStart" type="button">START GAME</button>
+      <button class="lobby-btn ghost" id="mcClose" type="button">CLOSE</button>
+    </div>
+  </div>
+  <div id="deadOverlay"><h2>DEFEATED</h2><p>Your bed has been destroyed.</p><p id="deadTeamInfo"></p><button id="respawnBtn">RETURN TO LOBBY</button></div>
+  <div id="respawnOverlay"><h2>SPECTATING</h2><p id="respawnTimer">5.0</p><p style="font-size:11px;opacity:.7;margin-top:8px;letter-spacing:1px;color:#aaa;font-weight:normal">WASD · SPACE / SHIFT · MOUSE</p></div>
+  <div id="spectateHud"><span id="spectateName">—</span><span id="spectateMode">FREE CAM</span><span id="spectateStatus"></span><span class="sp-keys">F5 view · Q / R switch target · WASD fly · 1-9 select</span><button id="spectateLeaveBtn" type="button">RETURN TO LOBBY</button></div>
+  <div id="matchOverlay"><h2 id="matchTitle">VICTORY</h2><p id="matchSub"></p><div class="mo-stats" id="matchStats"></div><div id="matchCountdown"></div><div class="mo-btns"><button id="matchSpectateBtn">SPECTATE</button><button id="matchBtn">RETURN TO LOBBY</button></div></div>
+  <div id="touchControls">
+    <div id="touchLookZone"></div>
+    <div id="touchStickZone"><div id="touchStickBase"><div id="touchStickKnob"></div></div></div>
+    <div class="touch-btn" id="tbMine">MINE</div>
+    <div class="touch-btn" id="tbPlace">PLACE</div>
+    <div class="touch-btn" id="tbJump">JUMP</div>
+    <div class="touch-btn" id="tbSneak">SNEAK</div>
+    <div class="touch-btn" id="tbInv">INV</div>
+    <div class="touch-btn" id="tbInteract">SHOP</div>
+  </div>
+  <div id="hint"><b id="hintTitle">VOXEL BED WARS</b><br><br>Click to play<br><span id="hintSub" style="opacity:.7;font-size:12px">Destroy the enemy beds · protect your own</span></div>
+  <div id="skinPanel"><button id="skinBtn" type="button">SKIN</button><button id="skinResetBtn" type="button" title="Reset to default skin">Reset</button><button id="fsBtn" type="button" title="Toggle fullscreen">FULL</button><button id="settingsBtn" type="button" title="Settings">SETTINGS</button></div>
+  <div id="skinToast">Drop a 64x64 PNG skin · press P</div>
+</div>
+<div id="countdownOverlay"><div class="cd-num" id="countdownNum">3</div><div class="cd-sub">GET READY</div></div>
+<div id="hurtOverlay"></div>
+<div id="tooltip"></div>
+<div id="shopTip"></div>
+<div id="uiToast"></div>

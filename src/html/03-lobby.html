@@ -1,0 +1,99 @@
+
+<div id="lobby">
+  <div id="lobbyInner">
+  <h1>VOXEL BED WARS</h1>
+  <h2>MULTIPLAYER v8.1 · PHYSICAL LOBBY</h2>
+  <div class="lobby-box">
+    <div id="lobbyTabs">
+      <div class="tab active" data-tab="host">CREATE ROOM</div>
+      <div class="tab" data-tab="join">JOIN ROOM</div>
+      <div class="tab" data-tab="solo">VS BOTS</div>
+      <button type="button" id="lobbyFsBtn" title="Toggle fullscreen" aria-label="Toggle fullscreen">FULL</button>
+    </div>
+    <div class="lobby-panel active" id="panel-host">
+      <div class="lobby-row"><label>Your name</label><input type="text" id="hostName" maxlength="16" placeholder="Steve" value=""></div>
+      <div class="lobby-row"><label>Relay</label>
+        <select id="relaySelect">
+          <option value="auto">Auto (HiveMQ · free public relay)</option>
+          <option value="hivemq">HiveMQ · broker.hivemq.com</option>
+          <option value="mosquitto">Mosquitto · test.mosquitto.org</option>
+          <option value="emqx">EMQX · broker.emqx.io</option>
+          <option value="custom">Custom server</option>
+        </select>
+      </div>
+      <div class="lobby-row" id="relayCustomRow"><label>Server</label><input type="text" id="relayCustom" placeholder="wss://your-relay:8084/mqtt"></div>
+      <div class="lobby-row"><label>Bots</label>
+        <select id="botCount" title="Bots only fill teams that no human has picked">
+          <option value="0" selected>0 · none</option>
+          <option value="1">1 · one empty team</option>
+          <option value="2">2 · two empty teams</option>
+          <option value="3">3 · three empty teams</option>
+        </select>
+      </div>
+      <div class="lobby-row"><label>Bot skill</label>
+        <select id="botDiff">
+          <option value="0">Easy · slow reactions</option>
+          <option value="1" selected>Normal · balanced</option>
+          <option value="2">Hard · sharp and aggressive</option>
+          <option value="3">Insane · relentless</option>
+        </select>
+      </div>
+      <div class="lobby-note">Bots are simulated by the host and fill <b>empty teams only</b>. Each one rolls its own talent, bridging style and defence style.</div>
+      <div class="lobby-row"><label>Room code</label><div id="roomCodeBox" style="flex:1;background:#0e1524;border:2px solid #33406b;border-radius:4px;padding:9px 12px;font-size:16px;letter-spacing:4px;color:#7ff5e8;text-align:center">------</div></div>
+      <div class="lobby-row" style="justify-content:space-between">
+        <button class="lobby-btn" id="btnCreateRoom">CREATE ROOM</button>
+        <button class="lobby-btn secondary" id="btnStartGame" disabled>START GAME</button>
+      </div>
+    </div>
+    <div class="lobby-panel" id="panel-join">
+      <div class="lobby-row"><label>Your name</label><input type="text" id="joinName" maxlength="16" placeholder="Alex" value=""></div>
+      <div class="lobby-row"><label>Room code</label><input type="text" id="joinCode" maxlength="8" placeholder="ABC123" style="text-transform:uppercase"></div>
+      <div class="lobby-row" style="justify-content:flex-end">
+        <button class="lobby-btn" id="btnJoinRoom">JOIN ROOM</button>
+      </div>
+    </div>
+    <div class="lobby-panel solo-panel" id="panel-solo">
+      <div class="lobby-row"><label>Your name</label><input type="text" id="soloName" maxlength="16" placeholder="You" value=""></div>
+      <div class="lobby-row"><label>Bots</label>
+        <select id="soloBotCount">
+          <option value="0">0 · empty arena</option>
+          <option value="1">1 bot</option>
+          <option value="2">2 bots</option>
+          <option value="3" selected>3 bots · full match</option>
+        </select>
+      </div>
+      <div class="lobby-row"><label>Bot skill</label>
+        <select id="soloBotDiff">
+          <option value="0">Easy · slow reactions</option>
+          <option value="1" selected>Normal · balanced</option>
+          <option value="2">Hard · sharp and aggressive</option>
+          <option value="3">Insane · relentless</option>
+        </select>
+      </div>
+      <div class="lobby-row"><button class="lobby-btn" id="btnSoloGame">PLAY SOLO</button></div>
+      <div class="team-hint">Bots fill the other three teams with distinct talents, <b>real bridging physics</b>, raiding, defending and clutch saves. Team, mode and map are chosen in the lounge.</div>
+    </div>
+    <!-- Mode / map / team are chosen inside the physical lounge (Match Master).
+         The elements stay in the DOM because the game state helpers reference
+         them, but the main menu no longer shows them. -->
+    <div id="menuMatchOptions" style="display:none">
+      <div style="margin-top:6px;font-size:12px;color:#9fb4d9;letter-spacing:1px">CHOOSE YOUR TEAM</div>
+      <div class="team-grid" id="teamGrid"></div>
+      <div style="margin-top:12px;font-size:12px;color:#9fb4d9;letter-spacing:1px">GAME MODE <span style="color:#5f7099;font-weight:normal">(host only)</span></div>
+      <div class="map-grid" id="modeGrid"></div>
+      <div id="mapSection">
+        <div style="margin-top:12px;font-size:12px;color:#9fb4d9;letter-spacing:1px">SELECT MAP <span style="color:#5f7099;font-weight:normal">(host only)</span></div>
+        <div class="map-grid" id="mapGrid"></div>
+      </div>
+      <div id="arenaNote" style="display:none;margin-top:12px;padding:8px 12px;border:2px solid #33406b;border-radius:4px;background:#0e1524;color:#9fb4d9;font-size:12px;line-height:1.6">
+        <b style="color:#7ff5e8">ARENA</b> · Medium walled free-for-all · every fighter gets the same diamond kit · first team to <b id="arenaKillTarget">20</b> kills wins.
+      </div>
+    </div>
+    <div id="lobbyRoomCode"></div>
+    <div id="lobbyPlayers"></div>
+    <div id="lobbyStatus">Not connected.</div>
+    <div id="lobbyHowTo"><b>HOW TO PLAY</b> · Break the enemy beds, protect yours. Iron, gold, diamond and emerald generators drop resources on the islands. Press <b>E</b> for your inventory and shop, <b>RMB</b> to place/use, <b>LMB</b> to mine/attack. Buy team upgrades with diamonds. If your bed is destroyed you cannot respawn — so defend it!</div>
+  </div>
+  <div id="lobbyHint">Rooms are relayed by a free public server · no port forwarding needed<br>Share the code with friends · up to 4 players (one per team)</div>
+  </div>
+</div>

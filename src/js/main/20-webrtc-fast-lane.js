@@ -1,0 +1,196 @@
+/* ============================================================================
+   WEBRTC FAST LANE (gameplay traffic never touches the broker)
+   ----------------------------------------------------------------------------
+   A free public MQTT broker is a great signalling server but a terrible game
+   server: measured round trips on the free sandboxes are 200-400 ms from many
+   networks, and every packet in both directions pays that twice.
+
+   So the relay now only carries the lobby: presence, skins, roster and the
+   SDP/ICE handshake. Once two players know about each other they open a direct
+   RTCPeerConnection (free STUN, no TURN, no account) and movement, mining,
+   block edits, damage and chat travel peer-to-peer. Same-region players
+   typically see 10-40 ms instead of 200+, and if a pair cannot punch through
+   NAT (strict/symmetric) their messages simply keep using the relay, so the
+   worst case is the old behaviour.
+
+   Two channels per pair:
+     vbw-fast   unordered, no retransmits -> state / mining / ping probes
+     vbw        ordered, reliable         -> blocks, damage, chat, items
+   ========================================================================== */
+const PEER = new Map();               // peerId -> link
+const PEER_TRIES = new Map();         // peerId -> direct-link attempts this session
+const MAX_PEER_TRIES = 3;
+const RTC_SUPPORTED = (typeof RTCPeerConnection !== 'undefined');
+const RTC_CONFIG = {
+  iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
+};
+const DC_FAST_TYPES = { st: 1, mine: 1, pi: 1, po: 1 };
+
+function isFastMessage(msg) { return !!(msg && DC_FAST_TYPES[msg.t]); }
+function peerLinkOpen(link) {
+  return !!(link && ((link.dcFast && link.dcFast.readyState === 'open') || (link.dcRel && link.dcRel.readyState === 'open')));
+}
+function dcSend(link, msg) {
+  if (!link || !msg) return false;
+  const dc = isFastMessage(msg) ? link.dcFast : link.dcRel;
+  if (!dc || dc.readyState !== 'open') return false;
+  try { dc.send(JSON.stringify(msg)); return true; } catch (e) { return false; }
+}
+function rtcSignal(peerId, payload, qos) {
+  if (!NET.myId || !peerId) return;
+  rawPublish(NT('u/' + peerId), stampMsg(Object.assign({ t: 'rtc', to: peerId }, payload)), { qos: qos === undefined ? 1 : qos });
+}
+function closePeerLink(peerId, retry) {
+  const link = PEER.get(peerId);
+  if (!link) return;
+  PEER.delete(peerId);
+  link.dead = true;
+  clearTimeout(link.kickTimer); clearTimeout(link.helloTimer); clearTimeout(link.retryTimer); clearTimeout(link.giveUpTimer);
+  try { if (link.dcRel) link.dcRel.close(); } catch (e) { }
+  try { if (link.dcFast) link.dcFast.close(); } catch (e) { }
+  try { link.pc.close(); } catch (e) { }
+  const tries = PEER_TRIES.get(peerId) || 0;
+  if (retry && NET.myId && tries < MAX_PEER_TRIES) {
+    link.retryTimer = setTimeout(() => {
+      if (NET.myId && NET.transport === 'mqtt' && NET.players.has(peerId) && !PEER.has(peerId)) ensurePeerLink(peerId);
+    }, 12000 + Math.random() * 8000);
+  }
+}
+function closeAllPeerLinks() { for (const id of [...PEER.keys()]) closePeerLink(id, false); PEER_TRIES.clear(); }
+
+function attachDataChannel(link, dc, fast) {
+  dc.binaryType = 'arraybuffer';
+  dc.onopen = () => {
+    link.lastRecv = performance.now();
+    /* A working P2P link must reset the retry budget, otherwise a peer that
+       dropped once and reconnected can never be retried after another blip. */
+    if (PEER_TRIES.get(link.id)) PEER_TRIES.set(link.id, 0);
+    if (!link.openedAt) {
+      link.openedAt = performance.now();
+      /* Ask for a full state packet right away instead of waiting for the next
+         one-second keyframe. */
+      _lastSentState.lastFull = 0;
+      PING.lastPeerPing = 0;
+      updatePingMeter();
+    }
+  };
+  dc.onclose = () => {
+    if (link.dcRel === dc) link.dcRel = null;
+    if (link.dcFast === dc) link.dcFast = null;
+    if (!link.dead && !peerLinkOpen(link)) closePeerLink(link.id, true);
+  };
+  dc.onerror = () => { };
+  dc.onmessage = ev => {
+    link.lastRecv = performance.now();
+    let data;
+    try { data = JSON.parse(ev.data); } catch (e) { return; }
+    if (Array.isArray(data)) { for (const m of data) handleNetData(m, link.id); }
+    else handleNetData(data, link.id);
+  };
+}
+
+function sendOffer(link) {
+  if (!link || link.pc.signalingState !== 'stable') return;
+  link.pc.createOffer()
+    .then(off => link.pc.setLocalDescription(off))
+    .then(() => rtcSignal(link.id, { k: 'offer', sdp: link.pc.localDescription }))
+    .catch(() => { });
+}
+function flushPendingIce(link) {
+  const list = link.pendingIce; link.pendingIce = [];
+  for (const c of list) { try { link.pc.addIceCandidate(c).catch(() => { }); } catch (e) { } }
+}
+
+function createPeerLink(peerId) {
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  const link = {
+    id: peerId, pc, dcRel: null, dcFast: null,
+    initiator: String(NET.myId) < String(peerId),
+    openedAt: 0, lastRecv: 0, pendingIce: [], candCount: 0,
+    kickTimer: 0, helloTimer: 0, retryTimer: 0, giveUpTimer: 0
+  };
+  pc.onicecandidate = e => {
+    if (e && e.candidate) {
+      link.candCount++;
+      let c = e.candidate;
+      try { c = e.candidate.toJSON ? e.candidate.toJSON() : e.candidate; } catch (err) { }
+      rtcSignal(peerId, { k: 'ice', c }, 0);
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    const st = pc.connectionState;
+    if (st === 'failed' || st === 'closed') closePeerLink(peerId, true);
+  };
+  pc.ondatachannel = ev => {
+    const dc = ev.channel;
+    const fast = dc.label === 'vbw-fast';
+    if (fast) link.dcFast = dc; else link.dcRel = dc;
+    attachDataChannel(link, dc, fast);
+  };
+  if (link.initiator) {
+    /* Only the lower id creates the channels; both directions share them. */
+    link.dcRel = pc.createDataChannel('vbw', { ordered: true });
+    link.dcFast = pc.createDataChannel('vbw-fast', { ordered: false, maxRetransmits: 0 });
+    attachDataChannel(link, link.dcRel, false);
+    attachDataChannel(link, link.dcFast, true);
+    sendOffer(link);
+  } else {
+    /* If the offer was lost (e.g. it raced the subscription) nudge the peer. */
+    link.helloTimer = setTimeout(() => {
+      if (!peerLinkOpen(link) && link.pc.signalingState === 'stable' && !link.pc.remoteDescription)
+        rtcSignal(peerId, { k: 'hello' });
+    }, 2500);
+  }
+  link.kickTimer = setTimeout(() => { if (!peerLinkOpen(link)) closePeerLink(peerId, true); }, 9000);
+  /* No ICE candidate at all means this machine/browser cannot do P2P (no
+     usable interface, WebRTC blocked). Stop retrying and stay on the relay. */
+  link.giveUpTimer = setTimeout(() => {
+    if (!peerLinkOpen(link) && link.candCount === 0) {
+      PEER_TRIES.set(peerId, MAX_PEER_TRIES);
+      closePeerLink(peerId, false);
+    }
+  }, 4500);
+  return link;
+}
+
+function ensurePeerLink(peerId, force) {
+  if (!RTC_SUPPORTED || !NET.myId || !peerId || peerId === NET.myId) return null;
+  if (!force && !NET.players.has(peerId)) return null;
+  if (NET.transport !== 'mqtt' || !relayClient) return null;
+  if ((PEER_TRIES.get(peerId) || 0) >= MAX_PEER_TRIES) return null;
+  const cur = PEER.get(peerId);
+  if (cur && cur.pc.connectionState !== 'closed' && cur.pc.connectionState !== 'failed') return cur;
+  if (cur) closePeerLink(peerId, false);
+  PEER_TRIES.set(peerId, (PEER_TRIES.get(peerId) || 0) + 1);
+  let link = null;
+  try { link = createPeerLink(peerId); } catch (e) { PEER_TRIES.set(peerId, MAX_PEER_TRIES); return null; }
+  PEER.set(peerId, link);
+  return link;
+}
+
+function handleRtcSignal(data, src) {
+  if (!RTC_SUPPORTED || !data) return;
+  const from = data.from || src;
+  if (!from || String(from) === String(NET.myId)) return;
+  const link = ensurePeerLink(from, true);
+  if (!link) return;
+  if (data.k === 'offer') {
+    if (!data.sdp) return;
+    link.pc.setRemoteDescription(data.sdp)
+      .then(() => link.pc.createAnswer())
+      .then(ans => link.pc.setLocalDescription(ans))
+      .then(() => { rtcSignal(from, { k: 'answer', sdp: link.pc.localDescription }); flushPendingIce(link); })
+      .catch(() => closePeerLink(from, true));
+  } else if (data.k === 'answer') {
+    if (!data.sdp || link.pc.signalingState !== 'have-local-offer') return;
+    link.pc.setRemoteDescription(data.sdp).then(() => flushPendingIce(link)).catch(() => closePeerLink(from, true));
+  } else if (data.k === 'ice') {
+    if (!data.c) return;
+    if (link.pc.remoteDescription) { try { link.pc.addIceCandidate(data.c).catch(() => { }); } catch (e) { } }
+    else link.pendingIce.push(data.c);
+  } else if (data.k === 'hello') {
+    if (link.initiator && link.pc.signalingState === 'stable' && !link.pc.remoteDescription) sendOffer(link);
+  }
+}
+
+

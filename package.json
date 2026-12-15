@@ -1,0 +1,16 @@
+{
+  "name": "voxel-bed-wars",
+  "version": "8.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Voxel Bed Wars - a multiplayer voxel BedWars/PvP game in Three.js. Source is split into small modules under src/ and assembled into a single portable HTML file.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "dev": "node scripts/dev.mjs",
+    "serve": "node scripts/dev.mjs --no-watch"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

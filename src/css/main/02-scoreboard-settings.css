@@ -1,0 +1,50 @@
+/* ---- v7.4: scoreboard, match result, countdown, settings, touch ---- */
+#scoreboard{font-size:12px;line-height:1.55;color:#fff;background:rgba(0,0,0,.4);padding:7px 10px;border-radius:5px;text-shadow:1px 1px 0 #000;min-width:168px}
+#scoreboard .sb-title{font-size:10px;letter-spacing:2px;color:#9fb4d9;margin-bottom:3px}
+#scoreboard .sb-row{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
+#scoreboard .sb-team{font-weight:bold}
+#scoreboard .sb-stats{color:#c8d4e8;font-size:11px;white-space:nowrap}
+#matchOverlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(8,14,28,.94);border:3px solid #ffd966;border-radius:10px;padding:30px 60px;text-align:center;color:#fff;display:none;pointer-events:auto;z-index:120;box-shadow:0 0 60px rgba(0,0,0,.8)}
+#matchOverlay.show{display:block}
+#matchOverlay.defeat{border-color:#ff4444}
+#matchOverlay h2{margin:0 0 12px;font-size:30px;letter-spacing:5px;color:#ffd966;text-shadow:0 0 18px rgba(255,217,102,.4)}
+#matchOverlay.defeat h2{color:#ff6666;text-shadow:0 0 18px rgba(255,68,68,.4)}
+#matchOverlay p{margin:6px 0;font-size:14px;color:#c8d4e8}
+#matchOverlay .mo-stats{margin:14px 0;font-size:13px;line-height:1.8;color:#e6f0ff}
+#matchOverlay button{margin-top:12px;padding:10px 24px;background:#ffd966;border:2px solid #fff;color:#1a1400;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;border-radius:5px;letter-spacing:2px}
+#matchOverlay button:hover{background:#ffe89a}
+#countdownOverlay{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;pointer-events:none;z-index:600;text-align:center}
+#countdownOverlay.show{display:block}
+#countdownOverlay .cd-num{font-family:'Press Start 2P','Courier New',monospace;font-size:64px;color:#ffd966;text-shadow:0 0 30px rgba(255,217,102,.7),0 4px 0 #6b4f00;animation:cdPop .45s ease-out}
+#countdownOverlay .cd-sub{margin-top:10px;font-size:13px;letter-spacing:3px;color:#e6f0ff;text-shadow:1px 1px 0 #000}
+@keyframes cdPop{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
+#settingsPanel{position:absolute;right:14px;bottom:58px;width:260px;background:rgba(10,14,26,.97);border:2px solid #33406b;border-radius:7px;padding:14px;display:none;pointer-events:auto;z-index:40;color:#e6f0ff;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#settingsPanel.open{display:block}
+#settingsPanel h3{margin:0 0 10px;font-size:12px;letter-spacing:2px;color:#7ff5e8;text-align:center}
+#settingsPanel label{display:block;margin:9px 0 3px;color:#9fb4d9;letter-spacing:.5px}
+#settingsPanel input[type=range]{width:100%;accent-color:#7ff5e8}
+#settingsPanel .set-val{float:right;color:#ffd966}
+#settingsPanel .set-hint{margin-top:10px;font-size:10px;color:#5f7099;line-height:1.5}
+#touchControls{display:none;position:fixed;top:var(--app-top);left:var(--app-left);width:var(--app-vw);height:var(--app-vh);z-index:60;pointer-events:none}
+body.touch #touchControls{display:block}
+body.touch #hotbar{bottom:92px}
+body.touch #healthBar{bottom:150px}
+body.touch #chatPanel{bottom:270px}
+body.touch #info{display:none!important}
+#touchStickZone{position:absolute;left:0;bottom:0;width:46%;height:58%;pointer-events:auto;touch-action:none}
+#touchLookZone{position:absolute;right:0;top:0;width:54%;height:100%;pointer-events:auto;touch-action:none}
+#touchStickBase{position:absolute;left:26px;bottom:26px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:none}
+#touchStickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(127,245,232,.45);border:2px solid rgba(255,255,255,.6);pointer-events:none;box-shadow:0 0 12px rgba(127,245,232,.35)}
+.touch-btn{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(10,20,34,.62);border:2px solid rgba(255,255,255,.32);color:#fff;font-family:'Courier New',monospace;font-size:11px;font-weight:bold;letter-spacing:1px;text-shadow:1px 1px 0 #000;user-select:none;-webkit-user-select:none}
+.touch-btn:active{background:rgba(127,245,232,.35);border-color:#7ff5e8}
+#tbMine{right:22px;bottom:150px;width:78px;height:78px}
+#tbPlace{right:108px;bottom:118px;width:66px;height:66px}
+#tbJump{right:30px;bottom:240px;width:64px;height:64px}
+#tbSneak{right:108px;bottom:206px;width:58px;height:58px}
+#tbInv{right:184px;bottom:30px;width:52px;height:52px;font-size:10px}
+/* Menus and the hotbar must sit above the transparent touch zones. */
+body.touch #hotbar{bottom:92px;z-index:70;pointer-events:auto}
+body.touch #inventory,body.touch #chestPanel,body.touch #shop,body.touch #upgradeShop{z-index:80}
+body.touch #deadOverlay{z-index:90}
+#lobbyHowTo{margin-top:12px;padding:10px 12px;background:rgba(127,245,232,.07);border:1px solid rgba(127,245,232,.25);border-radius:6px;font-size:11px;line-height:1.6;color:#b8c8e0;letter-spacing:.3px}
+#lobbyHowTo b{color:#7ff5e8}

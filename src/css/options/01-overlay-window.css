@@ -1,0 +1,61 @@
+
+/* ============================================================================
+   VANILLA-STYLE GAME OPTIONS  (isolated: #mc-options-style)
+   Layers: 100 backdrop · 101 menu/viewport · 102 header/footer dividers
+           104 tooltip · 105 keybinding modal
+   ========================================================================== */
+#mc-options-root{
+  position:fixed;inset:0;z-index:900;display:none;pointer-events:none;
+  --mc-gui:2;
+  --mc-fs:calc(6px * var(--mc-gui));
+  --mc-w:calc(310px * var(--mc-gui));
+  --mc-h:calc(242px * var(--mc-gui));
+  --mc-btn-h:calc(20px * var(--mc-gui));
+  --mc-blur:6px;
+  --mc-tint:.55;
+  --mc-stone:none;
+  --mc-divider:none;
+  font-family:'Press Start 2P','Courier New',monospace;
+  font-size:var(--mc-fs);
+  line-height:1.4;
+  color:#fff;
+  text-shadow:calc(1px * var(--mc-gui)) calc(1px * var(--mc-gui)) 0 rgba(0,0,0,.75);
+  -webkit-font-smoothing:none;
+  font-smooth:never;
+  image-rendering:pixelated;
+  -webkit-user-select:none;user-select:none;
+}
+#mc-options-root.mc-open{display:block;pointer-events:auto}
+#mc-options-root *,#mc-options-root *:before,#mc-options-root *:after{box-sizing:border-box;image-rendering:pixelated}
+#mc-options-root button{font:inherit;color:inherit;text-shadow:inherit;letter-spacing:0}
+#mc-options-root :focus{outline:none}
+#mc-options-root :focus-visible{outline:calc(2px * var(--mc-gui)) solid #fff;outline-offset:calc(2px * var(--mc-gui))}
+
+/* ---- layer 100: dynamic blur + dark tint over the canvas ---------------- */
+#mc-options-root .mc-backdrop{
+  position:absolute;inset:0;z-index:100;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 38%,rgba(20,22,34,.10),rgba(0,0,0,.38) 78%),
+    rgba(4,4,8,var(--mc-tint));
+  -webkit-backdrop-filter:blur(var(--mc-blur)) saturate(.72) brightness(.82);
+  backdrop-filter:blur(var(--mc-blur)) saturate(.72) brightness(.82);
+  transition:backdrop-filter .22s ease,-webkit-backdrop-filter .22s ease,background-color .22s ease;
+}
+
+/* ---- layer 101: the options window -------------------------------------- */
+#mc-options-root .mc-menu{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  z-index:101;display:flex;flex-direction:column;
+  width:min(var(--mc-w),calc(100vw - 12px));
+  height:min(var(--mc-h),calc(100vh - 12px));
+  background:rgba(12,12,17,.965);
+  border:calc(2px * var(--mc-gui)) solid #000;
+  box-shadow:
+    0 0 0 calc(2px * var(--mc-gui)) #3b3b47,
+    0 0 0 calc(4px * var(--mc-gui)) #0b0b10,
+    0 calc(16px * var(--mc-gui)) calc(44px * var(--mc-gui)) rgba(0,0,0,.72);
+  animation:mc-menu-in .13s steps(3) both;
+  overflow:hidden;
+}
+@keyframes mc-menu-in{from{opacity:.2;transform:translate(-50%,-50%) scale(.985)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+

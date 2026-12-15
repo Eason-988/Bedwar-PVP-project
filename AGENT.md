@@ -1,0 +1,307 @@
+# AGENT.md
+
+Working notes for AI agents (and humans) editing **Voxel Bed Wars v8.1**.
+
+This game used to be one ~16.5k-line HTML file. It is now a tree of small
+source files that are assembled back into a single portable HTML file. The
+point of the split is to let an agent read and edit one focused file instead
+of loading the whole game into context.
+
+---
+
+## Golden rules
+
+1. **Edit `src/` only.** `dist/` is generated output and is git-ignored. Never
+   hand-edit `dist/index.html`; your change will be overwritten.
+2. **Rebuild after every edit:** `npm run build` (or keep `npm run dev`
+   running, which rebuilds on change).
+3. **Order is filename order.** The build concatenates every file in a folder
+   alphabetically/numerically (`01-`, `02-`, ...). Do not renumber files
+   casually. To insert a module, pick a number between its neighbours
+   (e.g. `44a-...` sorts after `44-`).
+4. **There are no imports or exports in the game JS.** All of
+   `src/js/main/*.js` is concatenated into **one** `<script type="module">`,
+   so every top-level `const`/`let`/`function` is shared by the whole game.
+   Do not add `import`/`export` unless you also change `src/index.template.html`
+   and the script setup.
+5. **Avoid duplicate top-level names** across parts. Two `const x` in the same
+   concatenated module is a syntax error. Before naming a new global, search:
+   `rg "const myName" src/`.
+6. **No binary assets.** Textures and sounds are procedural (canvas + Web Audio).
+   Adding an image/audio file means changing loading code and the build copy step.
+7. **Keep changes focused.** Do not reformat whole files; it makes diffs and
+   reviews unreadable. Match the existing compact style.
+8. **Record your change** in the [Change log](#change-log) at the bottom.
+
+---
+
+## Commands
+
+```bash
+npm run dev      # build, serve http://localhost:5173, rebuild on src/ changes
+npm run serve    # build and serve once, no watcher
+npm run build    # write dist/index.html
+npm run check    # validate that every @include-dir resolves, write nothing
+```
+
+Requires Node.js 18+. There are no npm dependencies.
+
+---
+
+## How the build works
+
+- `src/index.template.html` is the document skeleton. A line that is exactly
+  `@include-dir:<path>` is replaced by the concatenation of every file under
+  `src/<path>` (recursive, natural sort).
+- Markers currently used: `css/main`, `css/options`, `html`, `js/main`,
+  `js/options`.
+- `scripts/build.mjs` expands the markers and writes `dist/index.html`.
+  If `src/public/` exists, it is copied to `dist/` as well (for a favicon etc.).
+- The output is one self-contained HTML file. The only runtime assets are
+  CDN scripts (Three.js, mqtt.js) and Google Fonts.
+
+The result has two script blocks, and the order matters:
+
+1. `<script type="module">` - the whole game (`src/js/main/`). It loads
+   Three.js with a top-level `await` and CDN fallbacks.
+2. `<script id="mc-options-script">` - the options menu (`src/js/options/`),
+   a classic script. It defines `window.MCOptions` / `window.GameOptions`,
+   which the game module registers with at its end.
+
+Do not swap those blocks or change their `type`s.
+
+---
+
+## Source map
+
+### Entry point and styles
+
+| Path | Responsibility |
+| --- | --- |
+| `src/index.template.html` | Document skeleton, meta tags, import map, include markers |
+| `src/css/main/01-base-hud.css` | Base layout, HUD, hotbar, health, inventory, shop, panels |
+| `src/css/main/02-scoreboard-settings.css` | Scoreboard, match result, countdown, settings, touch |
+| `src/css/main/03-responsive-mobile.css` | Responsive / mobile layout rules |
+| `src/css/main/04-touch-layout.css` | Touch-device HUD layout |
+| `src/css/main/05-visual-viewport.css` | iOS visual-viewport handling |
+| `src/css/options/01-overlay-window.css` | Options backdrop and window |
+| `src/css/options/02-header-footer-viewport.css` | Options header/footer and scroll viewport |
+| `src/css/options/03-buttons-sliders.css` | Beveled pixel buttons and sliders |
+| `src/css/options/04-headings-footer-tooltip.css` | Headings, notes, footer, tooltip |
+| `src/css/options/05-keybind-a11y.css` | Key-binding modal and high-contrast mode |
+| `src/css/options/06-lobby-spectator.css` | Persistent lobby, spectator kit, post-match UI |
+| `src/css/options/07-lounge.css` | Physical lounge / NPC match setup |
+| `src/html/01-hud.html` | HUD, crosshair, hotbar, inventory, chest, shops, overlays |
+| `src/html/02-chat.html` | Skin file input and chat panel |
+| `src/html/03-lobby.html` | Main lobby (create / join / solo) |
+| `src/html/04-options-ui.html` | Options menu DOM root |
+
+### Game JS - boot, assets and world
+
+| File | Responsibility |
+| --- | --- |
+| `01-boot-three.js` | Version notes and the Three.js loader (top-level `await`, CDN fallback chain) |
+| `02-utils-settings-audio.js` | `clamp`, seeded RNG, settings persistence, procedural SFX |
+| `03-texture-atlas.js` | Canvas texture atlas; block, item, tool and armour pixel art |
+| `04-blocks-items.js` | `BLOCKS` table, `ITEMS` registry, tool stats |
+| `05-combat-config.js` | Java 1.9+ combat config, Hypixel 1.8.9 feel, charge/damage helpers |
+| `06-renderer-scene.js` | Renderer, camera, lights, viewport and resize handling |
+| `07-sky-environment.js` | Sky shader, cloud texture, environment map |
+| `08-chunk-meshes.js` | Chest/bed meshes, inventory preview renderer, world `Map` storage |
+| `09-chunk-meshing.js` | Greedy meshing, ambient occlusion, chunk building, dirty queue |
+| `10-teams.js` | Teams, upgrades, per-team stats and the scoreboard |
+| `11-match-celebration.js` | Post-match overlay/countdown, round reset, return to lobby |
+| `12-game-modes.js` | Map options, BedWars/PvP modes, mode constants |
+| `13-worldgen-base.js` | Base islands, keeps, sub-islands, generator placement |
+| `14-worldgen-themes.js` | Themed centre structures (classic, jungle, desert, winter) |
+| `15-map-lighthouse.js` | Lighthouse map |
+| `16-map-pvp-arena.js` | PvP arena map |
+| `17-physics.js` | Collision / movement helpers |
+
+### Game JS - networking and lobby
+
+| File | Responsibility |
+| --- | --- |
+| `18-net-core.js` | MQTT relay, topics, same-machine fallback bus, pub/sub, batching |
+| `19-ping-meter.js` | Latency probing and the ping HUD |
+| `20-webrtc-fast-lane.js` | WebRTC data channels for gameplay traffic |
+| `21-net-dispatch-presence.js` | Transport dispatch, roster presence, skin sync |
+| `22-lobby-snapshot.js` | Host-authoritative lobby state |
+| `23-countdown-start-cage.js` | Pre-match countdown and the sky cage |
+| `24-chat-dev-commands.js` | Chat UI plus `/developer` commands |
+| `25-lobby-ui.js` | Lobby DOM binding and status text |
+| `26-lounge.js` | Physical voxel lounge you walk around in |
+| `27-match-master.js` | Match Master NPC panel |
+| `28-relay-latency.js` | Relay latency cache and active probe |
+| `29-gamemode-selector.js` | Game mode / map / team selector |
+| `30-transport-rooms.js` | Connection lifecycle and room buttons |
+| `31-net-message-handler.js` | Incoming game packet handler |
+
+### Game JS - players and bots
+
+| File | Responsibility |
+| --- | --- |
+| `32-remote-players.js` | Remote player interpolation (no prediction/extrapolation) |
+| `33-bots-setup.js` | Bot creation, talents, difficulty |
+| `34-voxel-visibility.js` | Line-of-sight / voxel helpers |
+| `35-world-grid-query.js` | Layer 1: cached world grid queries |
+| `36-voxel-pathfinder.js` | Layer 2: bit-packed 3D A* pathfinding |
+| `37-bridge-waypoints.js` | Bridge planning and legitimate bridging styles |
+| `38-bot-shop-defense.js` | Shop trips and bed-defence helpers |
+| `39-bot-brain.js` | Layer 3: utility-weighted decision engine |
+| `40-bot-motor.js` | Layer 4: steering, edge bridging, wall bypass, combat |
+| `41-bot-wall-bypass.js` | Three-tier obstacle handler (surpass / stack over / break) |
+| `42-bot-entity.js` | Bot entity class and lifecycle integration |
+
+### Game JS - player systems
+
+| File | Responsibility |
+| --- | --- |
+| `43-player-state.js` | Player state and input |
+| `44-combat-clock.js` | Fixed 20 TPS combat clock, cooldowns, 1.9+ rules |
+| `45-context-use-touch.js` | Contextual use button, touch controls, page lock |
+| `46-inventory-core.js` | Inventory data and rendering core |
+| `47-chest-storage.js` | Chest / ender chest storage |
+| `48-spectator-inspect.js` | Spectator inspection view |
+| `49-slot-gestures.js` | Vanilla-style slot click/drag gestures |
+| `50-offhand-two-hands.js` | Off-hand slot and dual-wielding logic |
+| `51-dropped-items.js` | Dropped item entities |
+| `52-arrows-throwables.js` | Arrows, ender pearls, snowballs, eggs, potions |
+| `53-tnt.js` | TNT |
+| `54-raycasting.js` | Voxel raycasting |
+| `55-mining-interaction.js` | Mining, block placement, interaction |
+| `56-particles.js` | Particles and 3D impact sparks |
+| `57-combat.js` | Damage, knockback, hits, crits |
+| `58-player-update.js` | Per-frame player movement/update |
+| `59-hud.js` | HUD refresh (hotbar, health, effects) |
+| `60-death-respawn.js` | Death, respawn, elimination |
+| `61-status-bar.js` | Team status strip |
+| `62-skin-system.js` | Skin loading, storage, model building |
+| `63-skin-rendering.js` | Hand swing / third-person animation |
+
+### Game JS - flow
+
+| File | Responsibility |
+| --- | --- |
+| `64-generators.js` | Resource generators (nearest-player authority) |
+| `65-shop-upgrade-match.js` | Item shop, team upgrades, match end |
+| `66-main-loop.js` | `animate()` / `stepWorld()` entry point |
+| `67-render-scale.js` | Adaptive render scale and background-tab tick |
+| `68-options-bridge.js` | `MC_GAME_API`: applies options, pause, pointer-lock hooks |
+
+### Options menu JS (`src/js/options/`)
+
+| File | Responsibility |
+| --- | --- |
+| `01-core.js` | `GameOptions` registry, defaults, validation |
+| `02-elements-textures.js` | DOM references, procedural stone textures, small helpers |
+| `03-dynamic-scale.js` | Options UI scaling to the viewport |
+| `04-keybinds.js` | Key binding table and formatting |
+| `05-navigation.js` | Screen navigation / back stack |
+| `06-widgets.js` | Widget markup builders |
+| `07-screens.js` | Screen definitions |
+| `08-interaction.js` | Buttons, sliders, toggles |
+| `09-key-capture.js` | Key capture modal |
+| `10-tooltips.js` | Delayed tooltips |
+| `11-input-shield.js` | Escape handling and input shielding |
+| `12-game-sync-api.js` | Syncs with the game and exposes `window.MCOptions` |
+
+---
+
+## Common edit recipes
+
+- **HUD / visual tweak:** edit the matching file in `src/css/main/`, or
+  `src/html/01-hud.html` for markup, `59-hud.js` for live values.
+- **New block or item:** add textures in `03-texture-atlas.js`, then the
+  definition in `04-blocks-items.js` (`BLOCKS` / `ITEMS`), then shop entries in
+  `65-shop-upgrade-match.js` if it should be purchasable.
+- **Combat balance:** `05-combat-config.js` (numbers), `57-combat.js`
+  (damage/knockback), `44-combat-clock.js` (tick timing).
+- **Map changes:** `13-worldgen-base.js` / `14-worldgen-themes.js`, or the
+  specific `15-map-lighthouse.js` / `16-map-pvp-arena.js`.
+- **Bot behaviour:** follow the layers - `35` queries, `36` pathfinding,
+  `39` decisions, `40` movement, `41` obstacles, `42` entity lifecycle.
+- **Lobby / menu:** `src/html/03-lobby.html`, `01-base-hud.css`,
+  `25-lobby-ui.js`, `26-lounge.js`, `29-gamemode-selector.js`.
+- **Options menu:** `src/css/options/*` and `src/js/options/*`; the game-side
+  effects live in `68-options-bridge.js`.
+- **Add a new source file:** create it with the right number prefix in the
+  matching folder and rebuild. No manifest to update.
+
+---
+
+## Conventions and gotchas
+
+- The game module is strict mode (ES module). The options script is classic.
+- Style: 2-space indent, compact one-liners, `const`/`let`, section banner
+  comments (`/* ==== ... ==== */`). Keep it.
+- Texture tile IDs live in `T`; block IDs are numeric and indexed by `BLOCKS`.
+- Local storage keys are `vbw_*` (settings, skin, options...).
+- Three.js loads at runtime with `await import(...)`; a broken network means the
+  game never boots. The import map in `src/index.template.html` names the
+  primary URL, and `01-boot-three.js` has the fallback list.
+- Multiplayer uses public MQTT brokers and WebRTC. No server of our own.
+- `dist/index.html` is ~900 KB and is regenerated; never grep it for source.
+
+---
+
+## Testing
+
+1. `npm run check` - all includes resolve.
+2. `npm run build` - must succeed.
+3. `npm run dev`, open `http://localhost:5173`, check the browser console for
+   errors. The lobby should render.
+4. Smoke test: play solo with bots (VS BOTS tab), enter a match, place/mine a
+   block, open the inventory and shop.
+5. Debug hooks available in the console:
+   - `window.vbwDebug` - `simulate(seconds)`, `command('/...')`,
+     `gens()`, `bridgeDiag(name)`, `spectator()`, `view()`, `preview()`,
+     `arm()`, `hurt(amount)`
+   - `window.vbwNetStats()` - networking counters
+   - `window.vbwBotStates()` - bot state dump
+   - `window.GameOptions` / `window.MCOptions` - options registry and API
+
+Pointer lock and WebGL are required for the full experience; the page still
+boots without them.
+
+---
+
+## Hosting on GitHub Pages
+
+The repository is set up to deploy automatically.
+
+1. Create a GitHub repository and push this project to `main`:
+   ```bash
+   git init
+   git add .
+   git commit -m "Split Voxel Bed Wars into modular source"
+   git branch -M main
+   git remote add origin https://github.com/<user>/<repo>.git
+   git push -u origin main
+   ```
+2. On GitHub: **Settings → Pages → Build and deployment → Source =
+   GitHub Actions**.
+3. `.github/workflows/deploy-pages.yml` runs `npm run build` and publishes
+   `dist/` on every push to `main` (or manually via *Run workflow*).
+4. The game is served at `https://<user>.github.io/<repo>/`.
+
+Notes:
+- `dist/` is git-ignored because Actions builds it. If you prefer the
+  "Deploy from a branch" mode instead, remove `dist/` from `.gitignore`, commit
+  `dist/index.html`, and point Pages at that branch/folder.
+- GitHub Pages is HTTPS, which keeps WebRTC and pointer lock happy.
+- The CDN scripts still need internet access; the page itself has no other
+  external assets.
+- Custom domain: add it under **Settings → Pages → Custom domain** and keep
+  the generated `CNAME` (the workflow deploys only `dist/`, so put a `CNAME`
+  file in `src/public/` if you use one).
+
+---
+
+## Change log
+
+Newest first. One row per meaningful change: date, agent, files, summary.
+
+| Date | Agent | Files | Summary |
+| --- | --- | --- | --- |
+| 2026-12-15 | SubQ | all of `src/`, `scripts/`, `.github/`, docs | Split the original single-file game (`archive/original-single-file.html`) into an ordered source tree; added the zero-dependency build/dev scripts, GitHub Pages workflow, README and this AGENT.md. Verified the rebuilt JS, CSS and body HTML are identical to the original. |

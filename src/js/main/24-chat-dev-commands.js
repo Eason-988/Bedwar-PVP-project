@@ -1,0 +1,157 @@
+/* ---- Chat UI ---- */
+const chatPanel = document.getElementById('chatPanel');
+const chatInputWrap = document.getElementById('chatInputWrap');
+const chatInput = document.getElementById('chatInput');
+function appendChat(who, text, color) {
+  const el = document.createElement('div'); el.className = 'chat-line';
+  const w = document.createElement('span'); w.className = 'who'; w.textContent = who + ': '; w.style.color = color || '#7ff5e8';
+  el.appendChild(w); el.appendChild(document.createTextNode(text));
+  chatPanel.appendChild(el); chatPanel.classList.add('show');
+  while (chatPanel.children.length > 40) chatPanel.removeChild(chatPanel.firstChild);
+  chatPanel.scrollTop = chatPanel.scrollHeight;
+}
+function openChat() {
+  if (invOpen || shopOpen || upgradeOpen || chestOpen) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  chatInputWrap.classList.add('show'); chatInput.focus();
+  keys['KeyW'] = keys['KeyA'] = keys['KeyS'] = keys['KeyD'] = false;
+}
+function closeChat() {
+  chatInputWrap.classList.remove('show'); chatInput.blur();
+  if ((NET.started || NET.inLobby) && !player.eliminated && !invOpen && !shopOpen && !upgradeOpen && !chestOpen) requestGamePointerLock();
+}
+
+/* ---- Developer mode & chat commands ----
+   Type /developer in chat to unlock local testing commands. Everything here
+   only touches the local client (inventory, health) and is never sent to
+   other players, so a test session cannot hand out free items to everyone. */
+const devBadgeEl = document.getElementById('devBadge');
+const DEV_MODE = { enabled: false };
+const DEV_GIVE_ALIASES = {
+  iron: 'iron_ingot', gold: 'gold_ingot', emerald: 'emerald', diamond: 'diamond',
+  iron_ingot: 'iron_ingot', gold_ingot: 'gold_ingot'
+};
+const DEV_HELP_LINES = [
+  ['/developer [on|off]', 'Enable or disable developer mode.'],
+  ['/give <iron|gold|emerald|diamond|item id> [amount]', 'Add resources or any item (default 64).'],
+  ['/heal', 'Refill your health.'],
+  ['/gamemode spectator', 'Inspect the match: free camera or third-person follow (F5 cycles, Q/R switch target).'],
+  ['/gamemode survival', 'Leave spectator mode and return to your body.'],
+  ['/help', 'Show this command list.'],
+  ['/clear', 'Clear the chat log.']
+];
+function devSay(text, color) { appendChat('[Developer]', text, color || '#ffd966'); }
+function printDevHelp() {
+  for (const [usage, desc] of DEV_HELP_LINES) devSay(usage + ' - ' + desc, '#9fe0ff');
+}
+function setDevMode(on) {
+  DEV_MODE.enabled = !!on;
+  if (devBadgeEl) devBadgeEl.classList.toggle('show', DEV_MODE.enabled);
+  return DEV_MODE.enabled;
+}
+function devGive(id, amount) {
+  const def = ITEMS[id];
+  if (!def) {
+    devSay('Unknown item "' + id + '". Try iron, gold, emerald, diamond or an item id like diamond_sword.', '#ff8888');
+    return;
+  }
+  const total = Math.max(1, Math.min(4096, Math.floor(amount)));
+  const leftover = addItemStack({ id, count: total });
+  const given = total - leftover;
+  updateUI();
+  if (shopOpen) updateShopUI();
+  if (upgradeOpen) updateUpgradeUI();
+  if (given <= 0) { devSay('Inventory is full - nothing was added.', '#ff8888'); return; }
+  devSay('Gave ' + given + ' x ' + def.name + (leftover > 0 ? ' (' + leftover + ' did not fit - inventory full)' : ''), '#7fe0a0');
+}
+function runChatCommand(raw) {
+  const parts = raw.replace(/^\//, '').trim().split(/\s+/);
+  const cmd = (parts.shift() || '').toLowerCase();
+  if (cmd === 'developer' || cmd === 'dev') {
+    const arg = (parts[0] || '').toLowerCase();
+    const next = arg === 'on' || arg === '1' || arg === 'true' ? true
+      : arg === 'off' || arg === '0' || arg === 'false' ? false
+        : !DEV_MODE.enabled;
+    setDevMode(next);
+    if (DEV_MODE.enabled) { devSay('Developer mode ENABLED (local only).', '#7fe0a0'); printDevHelp(); }
+    else devSay('Developer mode disabled.', '#ff8888');
+    return;
+  }
+  if (!DEV_MODE.enabled) {
+    devSay('Developer mode is off. Type /developer to unlock testing commands.', '#ff8888');
+    return;
+  }
+  /* /give and /heal mutate real match state. They are fine for solo testing,
+     but in a room with other players they are a griefing vector. */
+  if (NET.players.size > 1 && (cmd === 'give' || cmd === 'heal')) {
+    devSay('Developer commands that change the match are disabled in multiplayer rooms.', '#ff8888');
+    return;
+  }
+  switch (cmd) {
+    case 'give': {
+      const key = (parts[0] || '').toLowerCase();
+      if (!key) { devSay('Usage: /give <iron|gold|emerald|diamond|item id> [amount]', '#ff8888'); return; }
+      const id = DEV_GIVE_ALIASES[key] || key;
+      let amount = 64;
+      if (parts[1] !== undefined) {
+        amount = parseInt(parts[1], 10);
+        if (!Number.isFinite(amount) || amount < 1) { devSay('Amount must be a whole number of at least 1.', '#ff8888'); return; }
+      }
+      devGive(id, amount);
+      break;
+    }
+    case 'heal':
+      player.health = player.maxHealth;
+      updateHealthBar();
+      devSay('Health restored to ' + player.maxHealth + '.', '#7fe0a0');
+      break;
+    case 'gamemode': {
+      const which = (parts[0] || '').toLowerCase();
+      if (!which) { devSay('Usage: /gamemode <spectator|survival>', '#ff8888'); break; }
+      if (which === 'spectator' || which === 'spec') {
+        if (!NET.started) { devSay('Start a match before spectating.', '#ff8888'); break; }
+        enterSpectator({ indefinite: true });
+        devSay('Spectator enabled. F5 cycles free / third person, Q and R switch target. Your inventory is parked while spectating.', '#7fe0a0');
+        devSay('Type /gamemode survival to return to your body.', '#9fe0ff');
+      } else if (which === 'survival' || which === 'creative' || which === 'adventure') {
+        if (!player.spectator) { devSay('You are not spectating.', '#ff8888'); break; }
+        exitSpectator();
+        document.getElementById('respawnOverlay').classList.remove('show');
+        if (player.respawnCooldown > 0 || player.respawning) player.respawnCooldown = 0;
+        respawnPlayer();
+        devSay('Back to survival.', '#7fe0a0');
+      } else {
+        devSay('Unknown game mode "' + which + '". Use spectator or survival.', '#ff8888');
+      }
+      break;
+    }
+    case 'help':
+      printDevHelp();
+      break;
+    case 'clear':
+      chatPanel.innerHTML = '';
+      break;
+    case '':
+      devSay('Type /help for the command list.', '#ffd966');
+      break;
+    default:
+      devSay('Unknown command "/' + cmd + '". Type /help for the command list.', '#ff8888');
+  }
+}
+
+chatInput.addEventListener('keydown', e => {
+  if (e.code === 'Enter') {
+    const t = chatInput.value.trim();
+    if (t) {
+      if (t.startsWith('/')) {
+        runChatCommand(t);
+      } else {
+        const teamColor = NET.localTeamName ? '#' + TEAMS.find(x => x.name === NET.localTeamName).hex.toString(16).padStart(6, '0') : '#7ff5e8';
+        appendChat(NET.myName, t, teamColor);
+        netSend({ t: 'chat', id: NET.myId, name: NET.myName, text: t, color: teamColor });
+      }
+    }
+    chatInput.value = ''; closeChat(); e.preventDefault(); e.stopPropagation();
+  } else if (e.code === 'Escape') { chatInput.value = ''; closeChat(); e.preventDefault(); e.stopPropagation(); }
+});
+
