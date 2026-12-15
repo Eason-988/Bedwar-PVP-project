@@ -17,6 +17,20 @@ No dependencies are needed beyond Node.js 18+.
 Open `dist/index.html` directly in a browser, or serve it. The game loads
 Three.js from a CDN, so an internet connection is required.
 
+## Making a change
+
+```bash
+npm run dev      # play/test locally; rebuilds whenever you save a file
+# ...edit files under src/...
+git add .
+git commit -m "short description of the change"
+git push
+```
+
+Pushing to `main` triggers the GitHub Actions workflow, which rebuilds the game
+and deploys it to GitHub Pages. Nothing is uploaded until you commit and push -
+`git add .` only stages the changes.
+
 ## Layout
 
 ```
