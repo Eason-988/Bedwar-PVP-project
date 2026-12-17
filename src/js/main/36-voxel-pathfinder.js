@@ -96,11 +96,11 @@
         const len = heap.length;
         while (true) {
           const left = (idx << 1) + 1;
+          if (left >= len) break;
           const right = left + 1;
-          let smallest = idx;
-          if (left < len && heap[left].f < heap[smallest].f) smallest = left;
-          if (right < len && heap[right].f < heap[smallest].f) smallest = right;
-          if (smallest === idx) break;
+          let smallest = left;
+          if (right < len && heap[right].f < heap[left].f) smallest = right;
+          if (heap[smallest].f >= last.f) break;
           heap[idx] = heap[smallest];
           idx = smallest;
         }

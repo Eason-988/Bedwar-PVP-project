@@ -305,6 +305,7 @@ Newest first. One row per meaningful change: date, agent, files, summary.
 
 | Date | Agent | Files | Summary |
 | --- | --- | --- | --- |
+| 2026-12-17 | OpenCode | `36-voxel-pathfinder.js`, `39-bot-brain.js` | Bot engine fixes: A* min-heap pop now sifts the last node down properly (it was comparing children against the popped root, so the open set degenerated into unsorted order); DEFEND_BASE keeps a bed intruder as its target instead of clearing it; restock RETREAT utility is no longer downgraded to 78. |
 | 2026-12-17 | SubQ Savant 1.4 | `32-remote-players.js`, `01-base-hud.css` | Vanilla-style nametags: team bracket in team colour, white name, bot role, heart + colour-coded HP and ping on one line, with the same occlusion/distance hiding. |
 | 2026-12-17 | SubQ Savant 1.4 | `63-skin-rendering.js` | Player models turn their body toward the direction of travel while the head keeps aiming; sprint lean and walk bob. No more moonwalking. |
 | 2026-12-17 | SubQ Savant 1.4 | `45-context-use-touch.js`, `58-player-update.js`, `26-lounge.js`, `27-match-master.js`, `01-hud.html`, `04-touch-layout.css` | Mobile controls: analog stick with dead zone and sprint latch, Match Master tag/aim-cone interaction without right-click, lounge MENU + back flow, DROP button, haptics and long-press suppression. |

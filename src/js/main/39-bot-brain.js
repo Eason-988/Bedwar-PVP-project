@@ -376,7 +376,7 @@
             if (nearHome) {
               scores[BOT_STATES.GATHER_GEN] = Math.max(scores[BOT_STATES.GATHER_GEN], 75);
             } else if (gameMode !== 'pvp') {
-              scores[BOT_STATES.RETREAT] = 78;
+              scores[BOT_STATES.RETREAT] = Math.max(scores[BOT_STATES.RETREAT], 78);
               scores[BOT_STATES.GATHER_GEN] = -999;
             }
           }
@@ -426,7 +426,7 @@
             if (nearest && nearest.teamName === targetTeam.name) bot.targetEnemy = nearest;
           } else if (desiredState === BOT_STATES.ATTACK_PLAYER && nearest) {
             bot.targetEnemy = nearest;
-          } else if (desiredState === BOT_STATES.DEFEND_BASE) {
+          } else if (desiredState === BOT_STATES.DEFEND_BASE && !bedIntruder) {
             bot.targetEnemy = null;
           }
         }
