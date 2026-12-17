@@ -191,6 +191,13 @@ window.vbwDebug = {
     return JSON.parse(JSON.stringify(b._lastBridge));
   },
   gens: () => generators.map(g => ({ type: g.type, x: g.pos.x, y: g.pos.y, z: g.pos.z })),
+  /* Live shop affordability for one bot, next to its cached `_lastEval`.
+     Comparing the two tells a stuck-camp report apart from a stale snapshot. */
+  botCanShop: (name) => {
+    const b = bots.find(x => x.name === name) || bots[0];
+    if (!b) return null;
+    return { canShop: botCanAffordShop(b), shopCooldown: b.shopCooldown, blocks: b.blockCount, iron: b.res.iron_ingot, gold: b.res.gold_ingot, swordIdx: b.swordIdx, armorIdx: b.armorIdx, bridging: !!b.bridging, nearHome: b.isNearOwnBase(), state: b.state };
+  },
   /* Fast-forward the simulation for automated testing. The embedded browser
      throttles rAF hard, so real-time checks of multi-second bot behaviour are
      impractical; this is a console-only helper. */

@@ -175,9 +175,12 @@ function startSoloGame() {
   setLobbyStatus('Solo lounge · ' + NET.botCount + ' bot' + (NET.botCount === 1 ? '' : 's') + ' · ' + BOT_DIFFICULTY[NET.botDifficulty].label + ' intelligence. Right-click the Match Master to start.');
   rebuildTeamButtons(); rebuildMapButtons(); updateNetBadge();
   enterPhysicalLobby();
-  /* Solo players came here to play: open the setup panel right away so
-     picking a team and pressing START is one step, not a hunt for the NPC. */
-  openMatchConfig();
+  /* Solo players came here to play, so desktop opens the setup panel right
+     away - picking a team and pressing START is one step, not a hunt for the
+     NPC. Touch players keep the panel closed: it covers the whole screen and
+     blocks the virtual stick/look zones, and they can open it by tapping the
+     Match Master (or its tag) while exploring the lounge. */
+  if (!isTouchMode()) openMatchConfig();
 }
 
 function startGameAsHost() {

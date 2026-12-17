@@ -145,14 +145,22 @@ function buildLobbyNpc() {
   };
   lobbyNpc.renderPos = lobbyNpc.pos;
   lobbyNpcTagEl = document.createElement('div');
-  lobbyNpcTagEl.className = 'ai-nametag';
+  lobbyNpcTagEl.className = 'ai-nametag lobby-npc-tag';
   lobbyNpcTagEl.style.left = '-9999px'; lobbyNpcTagEl.style.top = '-9999px'; lobbyNpcTagEl.style.display = 'none';
-  lobbyNpcTagEl.innerHTML = '<span class="tag-name" style="color:#ffd966">MATCH MASTER</span><span class="tag-reason">Right-click to configure</span>';
+  lobbyNpcTagEl.innerHTML = '<span class="tag-name" style="color:#ffd966">MATCH MASTER</span><span class="tag-reason">' +
+    (isTouchMode() ? 'Tap to configure' : 'Right-click to configure') + '</span>';
+  /* Touch players have no right mouse button: tapping the tag opens the panel.
+     The tag is only created in the lounge, so it can never fire in a match. */
+  lobbyNpcTagEl.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!NET.inLobby || matchConfigOpen) return;
+    openMatchConfig();
+  });
   document.body.appendChild(lobbyNpcTagEl);
   animateModel(g, 0.016, { pos: lobbyNpc.pos, renderPos: lobbyNpc.pos, yaw: 0, pitch: 0, onGround: true, _walkPhase: 0 }, false);
 }
 function updateLobbyNpcTag() {
-  if (!lobbyNpcTagEl || !lobbyNpc || !NET.inLobby) { if (lobbyNpcTagEl) lobbyNpcTagEl.style.display = 'none'; return; }
+  if (!lobbyNpcTagEl || !lobbyNpc || !NET.inLobby || matchConfigOpen) { if (lobbyNpcTagEl) lobbyNpcTagEl.style.display = 'none'; return; }
   _npcTagPos.set(lobbyNpc.pos.x, lobbyNpc.pos.y + 2.85, lobbyNpc.pos.z);
   const dist = camera.position.distanceTo(_npcTagPos);
   if (dist > 44) { lobbyNpcTagEl.style.display = 'none'; return; }
@@ -189,9 +197,38 @@ function updateLobbyHud() {
   const sub = document.getElementById('lobbyHudSub');
   if (sub) {
     const modeName = gameMode === 'pvp' ? 'PvP Arena' : (MAP_OPTIONS.find(m => m.key === currentMapKey)?.name || currentMapKey);
-    sub.textContent = 'Match: ' + modeName + ' · Right-click the Match Master to change it · WASD to explore · LMB/RMB swing & use · F5 view · F off-hand · T to chat';
+    sub.textContent = isTouchMode()
+      ? 'Match: ' + modeName + ' · Tap the Match Master or its tag to change it · stick to move · T to chat'
+      : 'Match: ' + modeName + ' · Right-click the Match Master to change it · WASD to explore · LMB/RMB swing & use · F5 view · F off-hand · T to chat';
   }
 }
+/* ---- Lounge menu (touch) --------------------------------------------------
+   On phones the full #lobby overlay is the only place with the room roster and
+   settings, but once the lounge is entered it is hidden. MENU reopens it and a
+   floating back button returns to the lounge without leaving the room. */
+let lobbyBackBtnEl = null;
+function setLobbyMenuOpen(open) {
+  if (!lobbyEl) return;
+  if (open && NET.inLobby) {
+    cancelTouchMove();
+    lobbyEl.classList.remove('hidden');
+    if (!lobbyBackBtnEl) {
+      lobbyBackBtnEl = document.createElement('button');
+      lobbyBackBtnEl.id = 'lobbyBackBtn';
+      lobbyBackBtnEl.type = 'button';
+      lobbyBackBtnEl.textContent = 'BACK TO LOUNGE';
+      lobbyBackBtnEl.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); setLobbyMenuOpen(false); });
+      lobbyEl.appendChild(lobbyBackBtnEl);
+    }
+    lobbyBackBtnEl.style.display = 'block';
+    rebuildLobbyPlayers();
+    try { rebuildTeamButtons(); rebuildMapButtons(); updateModeUi(); updateNetBadge(); } catch (e) { }
+  } else {
+    lobbyEl.classList.add('hidden');
+    if (lobbyBackBtnEl) lobbyBackBtnEl.style.display = 'none';
+  }
+}
+document.getElementById('lobbyMenuBtn')?.addEventListener('click', () => { if (NET.inLobby) setLobbyMenuOpen(true); });
 function enterPhysicalLobby() {
   if (NET.mode === 'idle' || NET.started) return;
   if (NET.inLobby) { updateLobbyHud(); return; }
@@ -232,6 +269,7 @@ function leaveLobbyPresentation() {
   /* Always hide the menu overlay: a match can also be started straight from
      the menu (solo / host panel), where no physical lounge was entered first. */
   if (typeof lobbyEl !== 'undefined' && lobbyEl) lobbyEl.classList.add('hidden');
+  if (lobbyBackBtnEl) lobbyBackBtnEl.style.display = 'none';
   const hud = document.getElementById('lobbyHud'); if (hud) hud.classList.remove('show');
   closeMatchConfig(true);
   disposeLobbyNpc();

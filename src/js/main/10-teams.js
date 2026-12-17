@@ -49,7 +49,8 @@ function updateScoreboard() {
   const el = document.getElementById('scoreboard');
   if (!el) return;
   let html = '<div class="sb-title">SCOREBOARD</div>';
-  for (const team of TEAMS) {
+  const order = typeof orderedTeamsByStanding === 'function' ? orderedTeamsByStanding() : TEAMS;
+  for (const team of order) {
     const s = teamStats[team.name] || { kills: 0, deaths: 0, beds: 0, finals: 0 };
     const hex = '#' + team.hex.toString(16).padStart(6, '0');
     const stats = gameMode === 'pvp' ? `K ${s.kills} · D ${s.deaths}` : `K ${s.kills} · D ${s.deaths} · B ${s.beds} · F ${s.finals}`;

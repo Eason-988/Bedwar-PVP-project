@@ -102,8 +102,10 @@ function updateEating(dt) {
   const dur = def.effect ? 1.0 : 1.6;
   if (player.eatProgress >= dur) {
     consumeHandItem(player.eatingHand, 1);
+    /* An item can heal AND grant an effect (golden apple: +4 HP and
+       absorption), so both are applied instead of treating them as exclusive. */
+    if (def.heal) { player.health = Math.min(player.maxHealth, player.health + def.heal); if (!def.effect) showMessage('+' + def.heal + ' HP', '#ffcc44'); }
     if (def.effect) { const duration = def.effectDuration || 30; player.effects[def.effect] = Math.max(player.effects[def.effect] || 0, duration); showMessage(def.name + ' activated!', '#c060ff'); }
-    else if (def.heal) { player.health = Math.min(player.maxHealth, player.health + def.heal); showMessage('+' + def.heal + ' HP', '#ffcc44'); }
     updateHealthBar(); player.eating = false; player.eatProgress = 0;
   }
 }

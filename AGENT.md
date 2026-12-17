@@ -105,6 +105,7 @@ Do not swap those blocks or change their `type`s.
 | `03-texture-atlas.js` | Canvas texture atlas; block, item, tool and armour pixel art |
 | `04-blocks-items.js` | `BLOCKS` table, `ITEMS` registry, tool stats |
 | `05-combat-config.js` | Java 1.9+ combat config, Hypixel 1.8.9 feel, charge/damage helpers |
+| `05a-extra-items.js` | Extra Hypixel-style shop items (golden apple, magic milk, bridge egg, snowball) and team-upgrade icons |
 | `06-renderer-scene.js` | Renderer, camera, lights, viewport and resize handling |
 | `07-sky-environment.js` | Sky shader, cloud texture, environment map |
 | `08-chunk-meshes.js` | Chest/bed meshes, inventory preview renderer, world `Map` storage |
@@ -304,4 +305,14 @@ Newest first. One row per meaningful change: date, agent, files, summary.
 
 | Date | Agent | Files | Summary |
 | --- | --- | --- | --- |
+| 2026-12-17 | SubQ Savant 1.4 | `32-remote-players.js`, `01-base-hud.css` | Vanilla-style nametags: team bracket in team colour, white name, bot role, heart + colour-coded HP and ping on one line, with the same occlusion/distance hiding. |
+| 2026-12-17 | SubQ Savant 1.4 | `63-skin-rendering.js` | Player models turn their body toward the direction of travel while the head keeps aiming; sprint lean and walk bob. No more moonwalking. |
+| 2026-12-17 | SubQ Savant 1.4 | `45-context-use-touch.js`, `58-player-update.js`, `26-lounge.js`, `27-match-master.js`, `01-hud.html`, `04-touch-layout.css` | Mobile controls: analog stick with dead zone and sprint latch, Match Master tag/aim-cone interaction without right-click, lounge MENU + back flow, DROP button, haptics and long-press suppression. |
+| 2026-12-17 | SubQ Savant 1.4 | `29-gamemode-selector.js` | Solo no longer auto-opens Match Setup on touch, so the panel stops blocking the stick/look zones; desktop keeps the shortcut. |
+| 2026-12-17 | SubQ Savant 1.4 | `05a-extra-items.js` (new), `03-texture-atlas.js`, `52-arrows-throwables.js`, `64-generators.js`, `65-shop-upgrade-match.js` | Shop content: golden apple, magic milk, bridge egg, snowball, plus Heal Pool and Iron Forge team upgrades with procedural icons. |
+| 2026-12-17 | SubQ Savant 1.4 | `55-mining-interaction.js` | Consumables now apply their heal and their effect together (golden apple was only granting absorption). |
+| 2026-12-17 | SubQ Savant 1.4 | `46-inventory-core.js`, `47-chest-storage.js`, `48-spectator-inspect.js`, `49-slot-gestures.js`, `50-offhand-two-hands.js` | Vanilla-style inventory sorting: shift-click quick move (hotbar/main/chest/armour/off-hand), cross-container double-click gather, reliable drag suppression and cancellation. |
+| 2026-12-17 | SubQ Savant 1.4 | `05-combat-config.js`, `44-combat-clock.js`, `54-raycasting.js`, `56-particles.js`, `57-combat.js` | Combat polish: line-of-sight sweeps and melee hits, dead/hidden targets skipped, damage-scaled impact particles, floating damage numbers, particle hit-stop, world-clamped knockback and tick-based W-tap. |
+| 2026-12-17 | SubQ Savant 1.4 | `10-teams.js`, `61-status-bar.js` | Sidebar and scoreboard sort by standing: your team first, then living players, bed status, eliminated teams last. |
+| 2026-12-17 | SubQ Savant 1.4 | `39-bot-brain.js`, `41-bot-wall-bypass.js`, `67-render-scale.js` | Bot soft-lock fixes: a bot far from base with a full wallet and no blocks now walks home to restock instead of camping a generator; the stuck-abort keeps a melee target only when it is genuinely in reach, ending the abort/jump loop across gaps. Added `vbwDebug.botCanShop(name)` for diagnosing camp reports. Verified with a simulation clock that advances with `performance.now()` - no stall over 2.3 s on Classic, Lighthouse or the other maps. |
 | 2026-12-15 | SubQ | all of `src/`, `scripts/`, `.github/`, docs | Split the original single-file game (`archive/original-single-file.html`) into an ordered source tree; added the zero-dependency build/dev scripts, GitHub Pages workflow, README and this AGENT.md. Verified the rebuilt JS, CSS and body HTML are identical to the original. |

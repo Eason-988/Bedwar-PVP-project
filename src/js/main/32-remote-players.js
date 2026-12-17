@@ -59,7 +59,7 @@ class RemotePlayer {
     this._lastArmorKey = '';
     this._animSpeed = 0; this._walkPhase = Math.random() * Math.PI * 2;
     this._skinTex = null; this._skinSlim = !!slim; this._lastSkinUrl = null;
-    this.model = null; this.nameTag = null; this._lastTagHp = -1; this._lastReasonText = '';
+    this.model = null; this.nameTag = null; this._lastTagHp = -1; this._lastReasonText = ''; this._lastRoleText = '';
     this._optDead = false;
     this.stateBuffer = [];
     this._interpDelay = REMOTE_INTERP_DELAY_BASE;
@@ -88,16 +88,28 @@ class RemotePlayer {
        which is the bottom-left corner of the page - that is the one-frame
        corner flash seen whenever a tag is (re)built during a match. */
     el.style.display = 'none'; el.style.left = '-9999px'; el.style.top = '-9999px';
-    const nameEl = document.createElement('div'); nameEl.className = 'tag-name'; nameEl.textContent = this.name;
-    nameEl.style.color = '#' + this.team.hex.toString(16).padStart(6, '0');
-    const hpRow = document.createElement('div'); hpRow.className = 'tag-hp';
+    /* Vanilla-style single line: [Team] Name | role <heart>hp ping.
+       .tag-name / .tag-hp / .tag-ping are kept because other modules update
+       those exact elements by class. */
+    const line = document.createElement('div'); line.className = 'tag-line';
+    const teamEl = document.createElement('span'); teamEl.className = 'tag-team';
+    teamEl.textContent = '[' + this.teamName + ']';
+    teamEl.style.color = '#' + this.team.hex.toString(16).padStart(6, '0');
+    const nameEl = document.createElement('span'); nameEl.className = 'tag-name'; nameEl.textContent = this.name;
+    const roleEl = document.createElement('span'); roleEl.className = 'tag-role';
+    const role = this.botTalentLabel ? '| ' + String(this.botTalentLabel).toLowerCase() : '';
+    roleEl.textContent = role; roleEl.style.display = role ? '' : 'none';
+    this._lastRoleText = role;
+    const hpRow = document.createElement('span'); hpRow.className = 'tag-hp';
     const heartEl = document.createElement('span'); heartEl.className = 'tag-heart';
     const hpVal = document.createElement('span'); hpVal.className = 'tag-hpval'; hpVal.textContent = '20';
     const pingEl = document.createElement('span'); pingEl.className = 'tag-ping'; pingEl.textContent = '-- ms';
     hpRow.appendChild(heartEl); hpRow.appendChild(hpVal); hpRow.appendChild(pingEl);
-    el.appendChild(nameEl); el.appendChild(hpRow);
+    line.appendChild(teamEl); line.appendChild(nameEl); line.appendChild(roleEl); line.appendChild(hpRow);
+    el.appendChild(line);
     document.body.appendChild(el);
-    this.nameTag = el; this.nameTagHpEl = hpVal; this.nameTagPingEl = pingEl; this._lastTagPing = '';
+    this.nameTag = el; this.nameTagTeamEl = teamEl; this.nameTagRoleEl = roleEl;
+    this.nameTagHpEl = hpVal; this.nameTagPingEl = pingEl; this._lastTagPing = '';
   }
   setSkin(skinUrl, slim) {
     const newSlim = (slim !== undefined) ? !!slim : this._skinSlim;
@@ -331,7 +343,7 @@ function updateRemoteNametags() {
     const ms = (afk || rp.isBot) ? null : peerPingMs(rp.id);
     /* Bots have no round-trip time; their tag shows what they are instead so a
        player can tell at a glance which opponents are AI. */
-    const pingText = rp.isBot ? ('BOT · ' + (rp.botTalentLabel || 'Bot')) : (afk ? 'AFK' : (ms === null ? '--' : ms) + ' ms');
+    const pingText = rp.isBot ? 'BOT' : (afk ? 'AFK' : (ms === null ? '--' : ms) + ' ms');
     if (rp._lastTagPing !== pingText) {
       rp._lastTagPing = pingText;
       rp.nameTagPingEl.textContent = pingText;
@@ -340,7 +352,20 @@ function updateRemoteNametags() {
     /* Health lives next to the ping for the same reason: a tag that pops into
        view must never carry a stale number from minutes ago. */
     const hp = Math.max(0, Math.ceil(rp.health));
-    if (rp._lastTagHp !== hp) { rp._lastTagHp = hp; rp.nameTagHpEl.textContent = hp; }
+    if (rp._lastTagHp !== hp) {
+      rp._lastTagHp = hp;
+      rp.nameTagHpEl.textContent = hp;
+      const frac = rp.maxHealth > 0 ? hp / rp.maxHealth : 0;
+      rp.nameTagHpEl.style.color = frac > 0.66 ? '#7dff8a' : frac > 0.33 ? '#ffd966' : '#ff6b6b';
+    }
+    /* Bot roles can arrive after the tag was built (the host announces the
+       talent in a later packet), so refresh the label lazily too. */
+    const role = rp.botTalentLabel ? '| ' + String(rp.botTalentLabel).toLowerCase() : '';
+    if (rp._lastRoleText !== role && rp.nameTagRoleEl) {
+      rp._lastRoleText = role;
+      rp.nameTagRoleEl.textContent = role;
+      rp.nameTagRoleEl.style.display = role ? '' : 'none';
+    }
     _tagHead.set(rp.renderPos.x, rp.renderPos.y + rp.height + 0.25, rp.renderPos.z);
     const dist = camera.position.distanceTo(_tagHead);
     if (!(dist <= 48)) { hideNametag(rp); continue; }

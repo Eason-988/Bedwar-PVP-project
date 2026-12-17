@@ -317,6 +317,18 @@
             [BOT_STATES.ATTACK_PLAYER]: -999,
             [BOT_STATES.RETREAT]: -999
           };
+          /* Restock trip: BUY_GEAR is deliberately home-only, and a bot that
+             can afford a shop visit has BRIDGE_RUSH disabled. Far from base
+             with hardly any blocks that used to leave GATHER_GEN as the only
+             positive score - the bot camped an enemy generator with a full
+             wallet forever. Walking home lets BUY_GEAR take over. Skip it
+             when a fight or an enemy bed is close, so this never pulls a bot
+             out of a winning raid. */
+          if (!nearHome && canShop && bot.blockCount < 8 && !bot.bridging &&
+            (!nearest || nearestDist > 12) &&
+            (!closestEnemyBedTeam || closestEnemyBedDist > 12)) {
+            scores[BOT_STATES.RETREAT] = Math.max(scores[BOT_STATES.RETREAT], 118);
+          }
 
           const wantsQuickGold = nearHome && (bot.homeStayTime || 0) < 6.0 &&
             ((bot.swordIdx < 2 && bot.res.gold_ingot >= 3 && bot.res.gold_ingot < 7) ||

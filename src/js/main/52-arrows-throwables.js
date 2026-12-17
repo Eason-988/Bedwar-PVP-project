@@ -99,6 +99,10 @@ const fireballMat = new THREE.MeshStandardMaterial({ color: 0xffaa33, emissive: 
 const pearlMat = new THREE.MeshStandardMaterial({ color: 0x4ae0c0, emissive: 0x1a8060, emissiveIntensity: 1.2, roughness: 0.15, metalness: 0.1 });
 const fireballGeo = new THREE.SphereGeometry(0.22, 10, 8);
 const pearlGeo = new THREE.SphereGeometry(0.18, 10, 8);
+const snowballMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.9, metalness: 0.0 });
+const bridgeEggMat = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.7, metalness: 0.0, emissive: 0x221a08, emissiveIntensity: 0.2 });
+const snowballGeo = new THREE.SphereGeometry(0.16, 8, 6);
+const bridgeEggGeo = new THREE.SphereGeometry(0.18, 8, 6);
 
 /* Projectiles used to detonate at the first sample inside the block they hit.
    A blast-resistant block (end stone, obsidian, ...) then "shielded" that
@@ -150,6 +154,8 @@ class Throwable {
     this.removed = false;
     this.trailTimer = 0;
     if (type === 'fireball') { this.mesh = new THREE.Mesh(fireballGeo, fireballMat); }
+    else if (type === 'snowball') { this.mesh = new THREE.Mesh(snowballGeo, snowballMat); }
+    else if (type === 'bridge_egg') { this.mesh = new THREE.Mesh(bridgeEggGeo, bridgeEggMat); this.bridgeBlocks = 144; this.bridgeDelay = 0.18; }
     else { this.mesh = new THREE.Mesh(pearlGeo, pearlMat); }
     this.mesh.castShadow = true;
     this.mesh.position.copy(this.pos);
@@ -160,6 +166,7 @@ class Throwable {
     this.life -= dt;
     if (this.life <= 0) { this.doImpact(); return; }
     if (this.type === 'fireball') this.vel.y -= 20 * dt;
+    else if (this.type === 'bridge_egg') this.vel.y -= 16 * dt;
     else this.vel.y -= 22 * dt;
     const speed = this.vel.length();
     const steps = Math.max(1, Math.ceil(speed * dt / 0.4));
@@ -175,11 +182,12 @@ class Throwable {
         return;
       }
       this.pos.set(nx, ny, nz);
-      if (this.type === 'fireball' && this.ownerIsPlayer) {
+      if (this.type === 'bridge_egg') this.bridgeStep(sdt);
+      if ((this.type === 'fireball' || this.type === 'snowball') && this.ownerIsPlayer) {
         for (const rp of remotePlayers) {
           if (!rp.alive) continue;
           const dx = rp.pos.x - this.pos.x, dy = (rp.pos.y + rp.height * 0.5) - this.pos.y, dz = rp.pos.z - this.pos.z;
-          if (Math.hypot(dx, dz) < 0.6 && Math.abs(dy) < 1.1) { this.doImpact(); return; }
+          if (Math.hypot(dx, dz) < 0.6 && Math.abs(dy) < 1.1) { if (this.type === 'snowball') this.hitSnowball(rp); else this.doImpact(); return; }
         }
       }
     }
@@ -191,12 +199,51 @@ class Throwable {
       else spawnGlintParticle(this.pos.x, this.pos.y, this.pos.z);
     }
   }
+  /* Bridge Egg: lays the owner's team wool under the flight path, three lanes
+     wide, until the block budget runs out or the egg hits something solid. */
+  bridgeStep(dt) {
+    if (NET.inLobby || this.bridgeBlocks <= 0) return;
+    if (this.bridgeDelay > 0) { this.bridgeDelay -= dt; return; }
+    const by = Math.floor(this.pos.y) - 1;
+    if (by < 0) return;
+    const hd = Math.hypot(this.vel.x, this.vel.z);
+    const sx = hd > 0.01 ? -this.vel.z / hd : 1, sz = hd > 0.01 ? this.vel.x / hd : 0;
+    for (const off of [0, -1, 1]) {
+      if (this.bridgeBlocks <= 0) return;
+      const px = Math.floor(this.pos.x + sx * off), pz = Math.floor(this.pos.z + sz * off);
+      if (getBlock(px, by, pz) || mapProtected.has(wk(px, by, pz))) continue;
+      setBlock(px, by, pz, PLAYER_TEAM.wool); markDirty(px, by, pz); broadcastBlock(px, by, pz, PLAYER_TEAM.wool);
+      this.bridgeBlocks--;
+    }
+  }
+  /* Snowball: a short knockback burst with almost no damage. damageBot
+     ignores zero-damage hits, so the tiny amount keeps the knockback. */
+  hitSnowball(rp) {
+    if (this.removed) return;
+    const horiz = Math.hypot(this.vel.x, this.vel.z) || 1;
+    const kb = [(this.vel.x / horiz) * 5, 3, (this.vel.z / horiz) * 5];
+    const amount = 0.5;
+    if (!NET.inLobby) {
+      if (rp.isBot && NET.mode === 'host') damageBot(rp, amount, NET.myName, kb);
+      else {
+        netSend({ t: 'dmg', target: rp.id, amount, source: NET.myName, kb, atk: [this.pos.x, this.pos.y, this.pos.z], _from: NET.myId });
+        rp.flashHurt();
+      }
+    }
+    spawnImpactParticles(this.pos.x, this.pos.y, this.pos.z, false);
+    SFX.arrowDing();
+    this.remove();
+  }
   doImpact() {
     if (this.removed) return;
     this.removed = true;
     scene.remove(this.mesh);
     if (this.type === 'fireball') {
       fireballExplode(this.pos.x, this.pos.y, this.pos.z);
+    } else if (this.type === 'snowball') {
+      spawnImpactParticles(this.pos.x, this.pos.y, this.pos.z, false);
+    } else if (this.type === 'bridge_egg') {
+      spawnCritParticles(this.pos.x, this.pos.y, this.pos.z);
     } else if (this.type === 'ender_pearl' && this.ownerIsPlayer) {
       spawnGlintParticles(this.pos.x, this.pos.y, this.pos.z);
       const [lx, ly, lz] = findPearlLanding(this.pos.x, this.pos.y, this.pos.z, this.vel.x, this.vel.z);
@@ -226,7 +273,15 @@ function throwHeldItem(hand) {
   consumeHandItem(hand, 1);
   startSwing();
 }
-function updateThrowables(dt) { for (let i = throwables.length - 1; i >= 0; i--) { throwables[i].update(dt); if (throwables[i].removed) throwables.splice(i, 1); } }
+/* The eating loop only applies `heal` and `effect`; these one-frame marker
+   effects are turned into the real player state here (Golden Apple / Magic
+   Milk, see 05a-extra-items.js). */
+function tickConsumableMarkers() {
+  const fx = player.effects;
+  if (fx.absorption) { player.absorption = Math.max(player.absorption, 4); player.absorptionTimer = Math.max(player.absorptionTimer, fx.absorption); fx.absorption = 0; updateHealthBar(); }
+  if (fx.milk) { fx.speed = 0; fx.jump = 0; fx.invis = 0; fx.milk = 0; showMessage('Potion effects cleared', '#c060ff'); }
+}
+function updateThrowables(dt) { tickConsumableMarkers(); for (let i = throwables.length - 1; i >= 0; i--) { throwables[i].update(dt); if (throwables[i].removed) throwables.splice(i, 1); } }
 
 const KB_BASE = 16;
 function explosionKbVector(ex, ey, ez, px, py, pz, maxDist, strengthScale, verticalBase, verticalScale) {

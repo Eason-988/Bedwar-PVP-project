@@ -38,6 +38,11 @@ body.touch #tbPlace{right:80px;bottom:14px;width:54px;height:54px}
 body.touch #tbJump{right:10px;bottom:80px;width:52px;height:52px}
 body.touch #tbSneak{right:68px;bottom:80px;width:46px;height:46px}
 body.touch #tbInv{right:120px;bottom:82px;width:42px;height:42px;font-size:9px}
+body.touch #tbDrop{right:176px;bottom:52px;width:44px;height:44px;font-size:9px}
+
+/* Thumb zones never select text or pop the long-press menu. */
+body.touch #touchControls,body.touch #touchControls *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.touch #touchStickZone,body.touch #touchLookZone,body.touch .touch-btn{touch-action:none}
 
 /* Left thumb stick, slightly smaller on phones. */
 body.touch #touchStickBase{left:12px;bottom:12px;width:118px;height:118px}
@@ -54,6 +59,32 @@ body.menu-open #touchControls{pointer-events:none}
 body.menu-open #touchStickZone,body.menu-open #touchLookZone{pointer-events:none}
 body.menu-open #touchControls .touch-btn,body.menu-open #tbInteract{opacity:0;pointer-events:none}
 body.menu-open #touchStickBase,body.menu-open #touchStickKnob{opacity:.15}
+
+/* Lounge HUD + Match Master tag on touch. The HUD moves to the top-left and
+   keeps pointer-events off the panel itself; its buttons stay above the stick
+   zone so a thumb resting on the stick cannot swallow them. */
+body.touch #lobbyHud{left:8px;top:48px;bottom:auto;max-width:min(320px,62vw);padding:7px 10px;gap:3px}
+body.touch #lobbyHud .lh-title{font-size:9px;letter-spacing:1px}
+body.touch #lobbyHud .lh-sub{font-size:9px;line-height:1.4}
+body.touch #lobbyHud .lh-room{font-size:9px}
+body.touch #lobbyHud #lobbyMenuBtn,body.touch #lobbyHud #lobbyLeaveBtn{flex:0 0 auto}
+/* Short landscape screens: the stick zone reaches high, so the HUD buttons
+   move to the top of the panel where the thumb can still reach them. */
+@media (max-height:560px){
+  body.touch #lobbyHud #lobbyMenuBtn,body.touch #lobbyHud #lobbyLeaveBtn{order:-1}
+}
+#lobbyMenuBtn{display:none}
+body.touch #lobbyMenuBtn{display:inline-block;align-self:flex-start;margin-top:3px;font-family:inherit;font-size:10px;font-weight:bold;letter-spacing:1.5px;color:#fff;background:rgba(24,84,120,.82);border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:7px 14px;cursor:pointer;pointer-events:auto;min-height:36px;touch-action:manipulation}
+body.touch #lobbyLeaveBtn{min-height:36px;padding:7px 14px;font-size:10px;touch-action:manipulation}
+
+/* The Match Master nametag doubles as a big tap target on touch. It sits above
+   #touchControls (z 60) so the look zone cannot swallow the tap. */
+body.touch .ai-nametag.lobby-npc-tag{pointer-events:auto;z-index:68;padding:12px 18px;min-width:160px;min-height:44px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.touch .ai-nametag.lobby-npc-tag .tag-reason{font-size:9px;margin-top:5px}
+
+/* Back button injected by the lounge MENU flow (only while in a room). */
+#lobbyBackBtn{display:none;position:fixed;top:calc(var(--app-top) + 10px);right:10px;z-index:501;font-family:'Courier New',monospace;font-size:12px;font-weight:bold;letter-spacing:1.5px;color:#fff;background:rgba(150,40,40,.9);border:2px solid rgba(255,255,255,.45);border-radius:6px;padding:11px 16px;min-height:44px;cursor:pointer;touch-action:manipulation}
+#lobbyBackBtn:active{background:rgba(210,60,60,.95)}
 
 /* Skin / settings buttons must sit above the transparent touch zones. */
 body.touch #skinPanel{right:8px;bottom:146px;flex-direction:column;align-items:flex-end;gap:4px;z-index:75}
@@ -81,13 +112,12 @@ body.touch #hint b{font-size:14px;letter-spacing:2px}
   body.touch .slot .cnt{font-size:8px}
   body.touch #offhandSlot{left:calc(50% - 145px);width:28px;height:28px}
   body.touch #offhandSlot .icon{width:18px;height:18px}
-  body.touch 
-  
   body.touch #tbMine{width:56px;height:56px;right:8px;bottom:8px;font-size:10px}
   body.touch #tbPlace{width:46px;height:46px;right:64px;bottom:70px}
   body.touch #tbJump{width:48px;height:48px;right:8px;bottom:122px}
   body.touch #tbSneak{width:44px;height:44px;right:8px;bottom:70px}
   body.touch #tbInv{width:40px;height:40px;right:64px;bottom:126px}
+  body.touch #tbDrop{width:44px;height:44px;right:110px;bottom:126px;font-size:9px}
   body.touch #healthBar{bottom:38px}
   body.touch #healthBar canvas{max-width:min(160px,42vw)}
   body.touch #effectDisplay{bottom:214px}

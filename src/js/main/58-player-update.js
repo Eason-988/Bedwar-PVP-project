@@ -342,8 +342,16 @@ function updatePlayer(dt) {
   if (player.height < goalHeight) player.height = Math.min(goalHeight, player.height + transitionSpeed * dt);
   else if (player.height > goalHeight) player.height = Math.max(goalHeight, player.height - transitionSpeed * dt);
   let f = 0, s = 0;
-  if (!uiOpen) { if (keys['KeyW']) f += 1; if (keys['KeyS']) f -= 1; }
-  if (!uiOpen) { if (keys['KeyA']) s -= 1; if (keys['KeyD']) s += 1; }
+  /* The touch stick sends an analog vector; keyboard keys are still digital.
+     Prefer the vector while the thumb is down so the two never add up. */
+  const stickActive = !uiOpen && touchMoveVec.active;
+  if (!uiOpen) {
+    if (stickActive) { f = touchMoveVec.y; s = touchMoveVec.x; }
+    else {
+      if (keys['KeyW']) f += 1; if (keys['KeyS']) f -= 1;
+      if (keys['KeyA']) s -= 1; if (keys['KeyD']) s += 1;
+    }
+  }
   const ctrlSprint = !uiOpen && !!(keys['ControlLeft'] || keys['ControlRight']);
   const wantSprint = (player.sprint || ctrlSprint) && f > 0 && !wantSneak;
   /* Starting a sprint arms the W-tap / sprint-reset combo window. */
@@ -352,7 +360,10 @@ function updatePlayer(dt) {
   let wx = 0, wz = 0;
   const len = Math.hypot(f, s);
   if (len > 0) {
-    f /= len; s /= len;
+    /* Keys are normalised so a keyboard diagonal is not faster; the stick
+       keeps its deflection so half a push walks at half speed. */
+    const scale = stickActive ? 1 : 1 / len;
+    f *= scale; s *= scale;
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
     wx = -sy * f + cy * s; wz = -cy * f - sy * s;
   }

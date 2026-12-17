@@ -45,6 +45,11 @@ function raycast(origin, dir, maxD) {
   if (blockHit) return blockHit;
   return bestBed;
 }
+/* Two deliberate reaches, both measured along the same eye ray: blocks use
+   the build/mine reach, entities use vanilla's shorter melee reach. Keeping
+   them as one pair of named constants (instead of a literal 5 and an
+   unrelated 3) means the crosshair always compares hits in the same units. */
+const INTERACT_REACH = 5.0;
 const ENTITY_REACH = 3.0;
 const ENTITY_HIT_INFLATE = 0.1;
 const _entMin = new THREE.Vector3();
@@ -52,7 +57,11 @@ const _entMax = new THREE.Vector3();
 function getEntityRayHit(origin, dir, maxD) {
   let best = null, bestT = maxD;
   for (const rp of remotePlayers) {
-    if (!rp.alive) continue;
+    /* Dead, respawning or hidden models are not hittable: the nametag code
+       already treats them as gone, so the hitbox must agree. */
+    if (!rp || !rp.alive || rp.respawning || rp.eliminated) continue;
+    if (typeof rp.health === 'number' && rp.health <= 0) continue;
+    if (rp.model && !rp.model.visible) continue;
     /* Bed Wars is friendly-fire free, so teammates are not melee/bow targets.
        The lounge is exempt: hitting friends there is harmless particle play. */
     if (!NET.inLobby && rp.teamName === PLAYER_TEAM.name) continue;
@@ -60,7 +69,11 @@ function getEntityRayHit(origin, dir, maxD) {
     _entMin.set(rp.renderPos.x - r, rp.renderPos.y - ENTITY_HIT_INFLATE, rp.renderPos.z - r);
     _entMax.set(rp.renderPos.x + r, rp.renderPos.y + rp.height + ENTITY_HIT_INFLATE, rp.renderPos.z + r);
     const hit = rayBoxIntersect(origin, dir, _entMin, _entMax);
-    if (hit && hit.t < bestT) { bestT = hit.t; best = { entity: rp, isPlayer: false, t: hit.t }; }
+    if (!hit || hit.t >= bestT) continue;
+    /* The box can poke around a corner; the crosshair must not target what
+       the attacker cannot actually see. */
+    if (typeof tagLineOfSight === 'function' && !tagLineOfSight(origin, { x: rp.renderPos.x, y: rp.renderPos.y + rp.height * 0.62, z: rp.renderPos.z })) continue;
+    bestT = hit.t; best = { entity: rp, isPlayer: false, t: hit.t };
   }
   /* The lounge Match Master is a static entity that can be right-clicked. */
   if (typeof lobbyNpc !== 'undefined' && lobbyNpc && lobbyNpc.model && NET.inLobby) {
@@ -74,7 +87,7 @@ function getEntityRayHit(origin, dir, maxD) {
 }
 function getCrosshairTarget() {
   const eye = getEyePos(); const dir = getLookDir();
-  const blockHit = raycast(eye, dir, 5);
+  const blockHit = raycast(eye, dir, INTERACT_REACH);
   const entityHit = getEntityRayHit(eye, dir, ENTITY_REACH);
   if (entityHit && (!blockHit || entityHit.t < blockHit.t)) return { entity: entityHit, block: null };
   return { entity: null, block: blockHit };

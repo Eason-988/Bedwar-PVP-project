@@ -1,7 +1,14 @@
 /* ---- Off-hand slot (inventory screen) ------------------------------------ */
 function offhandStack() { return player.offhand ? { id: player.offhand, count: player.offhandCount || 1 } : null; }
-function offhandSlotClick() {
+function offhandSlotClick(e) {
   if (player.spectator) return;
+  if (e && e.shiftKey) {
+    const cur = offhandStack(); if (!cur) return;
+    const leftover = addItemStack(cur);
+    if (leftover <= 0) setOffhandItem(null);
+    else setOffhandItem(cur.id, leftover);
+    updateUI(); return;
+  }
   const cur = offhandStack();
   if (cursorItem) {
     if (cur && cur.id === cursorItem.id) {
@@ -43,19 +50,38 @@ function showOffhandTooltip() {
   if (!st) { hideTooltip(); return; }
   showTooltipForStack(st);
 }
-function gatherItem(index) {
+function gatherItem(index, kind) {
   if (player.spectator) return;
-  const stack = inv[index]; if (!stack) return;
-  const id = stack.id; const max = ITEMS[id].stack;
-  const positions = [];
-  for (let i = 0; i < 36; i++) { if (i === index) continue; if (inv[i] && inv[i].id === id) positions.push(i); }
-  let curCount = (cursorItem && cursorItem.id === id) ? cursorItem.count : 0;
-  cursorItem = null;
-  let targetCount = stack.count + curCount;
-  for (const pos of positions) { const s = inv[pos]; const room = max - targetCount; if (room <= 0) break; const moved = Math.min(room, s.count); targetCount += moved; s.count -= moved; if (s.count <= 0) inv[pos] = null; }
-  const merged = { id, count: targetCount };
-  if (typeof stack.durability === 'number') merged.durability = stack.durability;
-  inv[index] = merged;
+  const arr = kind === 'chest' ? chestInv : inv;
+  if (!arr) return;
+  const clicked = arr[index];
+  const base = clicked || cursorItem;
+  if (!base) return;
+  const id = base.id, def = ITEMS[id]; if (!def) return;
+  const max = def.stack;
+  let target = clicked;
+  if (target) {
+    /* A different item held on the cursor means "nothing to gather". */
+    if (cursorItem) {
+      if (cursorItem.id !== id) return;
+      const room = max - target.count;
+      const moved = Math.min(room, cursorItem.count);
+      target.count += moved; cursorItem.count -= moved;
+      if (cursorItem.count <= 0) cursorItem = null;
+    }
+  } else target = cursorItem;
+  /* Collect matching stacks, never past the stack limit; leftovers stay. */
+  const stacks = [];
+  for (let i = 0; i < 36; i++) { if (arr === inv && i === index) continue; const s = inv[i]; if (s && s.id === id) stacks.push({ arr: inv, i, s }); }
+  if (chestOpen && chestInv) for (let i = 0; i < chestInv.length; i++) { if (arr === chestInv && i === index) continue; const s = chestInv[i]; if (s && s.id === id) stacks.push({ arr: chestInv, i, s }); }
+  for (const src of stacks) {
+    const room = max - target.count;
+    if (room <= 0) break;
+    const moved = Math.min(room, src.s.count);
+    target.count += moved; src.s.count -= moved;
+    if (src.s.count <= 0) src.arr[src.i] = null;
+  }
+  if (chestOpen) syncActiveChest();
   updateUI();
 }
 function toggleInventory() {

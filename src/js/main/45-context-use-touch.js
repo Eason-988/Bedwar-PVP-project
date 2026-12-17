@@ -5,11 +5,37 @@
    makes it impossible to open the shop while looking elsewhere. */
 let interactTarget = null;
 let interactBtnTimer = 0;
+/* Analog stick deflection shared with the movement code (58-player-update):
+   x = strafe (+right), y = forward (+forward), active while a thumb is on it.
+   It lives at top level so movement code can read it even on devices where
+   the touch layer never initialises. */
+let touchMoveVec = { x: 0, y: 0, active: false };
+/* Zero every touch movement source. Called on stick release, when a GUI (or
+   the lobby overlay) opens, and by the lounge menu button. */
+function cancelTouchMove() {
+  keys['KeyW'] = keys['KeyA'] = keys['KeyS'] = keys['KeyD'] = false;
+  player.sprint = false;
+  touchMoveVec.x = 0; touchMoveVec.y = 0; touchMoveVec.active = false;
+  const knob = document.getElementById('touchStickKnob');
+  if (knob) knob.style.transform = '';
+}
+/* The lounge Match Master is a big, stationary target: aiming near it is
+   enough, the crosshair does not have to sit exactly on the NPC box. */
+function lobbyNpcAim() {
+  if (!NET.inLobby || !lobbyNpc || !lobbyNpc.pos) return null;
+  const eye = getEyePos();
+  const dx = lobbyNpc.pos.x - eye.x, dy = (lobbyNpc.pos.y + 1.1) - eye.y, dz = lobbyNpc.pos.z - eye.z;
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist < 0.01 || dist > 7) return null;
+  const dir = getLookDir();
+  const dot = (dx * dir.x + dy * dir.y + dz * dir.z) / dist;
+  return dot > 0.86 ? lobbyNpc : null;      // ~30 degree cone
+}
 function updateTouchInteract(dt) {
   if (!isTouchMode()) return;
   const btn = document.getElementById('tbInteract');
   if (!btn) return;
-  const canShow = NET.started && !invOpen && !shopOpen && !upgradeOpen && !chestOpen &&
+  const canShow = (NET.started || NET.inLobby) && !invOpen && !shopOpen && !upgradeOpen && !chestOpen && !matchConfigOpen &&
     !player.eliminated && !player.spectator && player.respawnCooldown <= 0;
   if (!canShow) {
     interactTarget = null;
@@ -21,13 +47,23 @@ function updateTouchInteract(dt) {
   interactBtnTimer = 0;
   interactTarget = null;
   const hit = getCrosshairTarget();
-  const block = hit && hit.block;
-  if (block) {
-    let kind = null, label = null;
-    if (block.id === 21) { kind = 'shop'; label = 'SHOP'; }
-    else if (block.id === 29) { kind = 'upgrade'; label = 'UPGRADE'; }
-    else if (block.id === 44 || block.id === 45) { kind = 'chest'; label = 'CHEST'; }
-    if (kind) interactTarget = { kind, label, x: block.x, y: block.y, z: block.z };
+  let npc = null;
+  if (NET.inLobby) {
+    const ent = hit && hit.entity && hit.entity.entity;
+    npc = (ent && ent.isLobbyNpc) ? ent : (!ent ? lobbyNpcAim() : null);
+  }
+  if (npc) {
+    /* Project from the NPC's chest so the SETUP button floats over the tag. */
+    interactTarget = { kind: 'matchmaster', label: 'SETUP', x: npc.pos.x - 0.5, y: npc.pos.y + 0.5, z: npc.pos.z - 0.5 };
+  } else {
+    const block = hit && hit.block;
+    if (block) {
+      let kind = null, label = null;
+      if (block.id === 21) { kind = 'shop'; label = 'SHOP'; }
+      else if (block.id === 29) { kind = 'upgrade'; label = 'UPGRADE'; }
+      else if (block.id === 44 || block.id === 45) { kind = 'chest'; label = 'CHEST'; }
+      if (kind) interactTarget = { kind, label, x: block.x, y: block.y, z: block.z };
+    }
   }
   if (!interactTarget) { btn.classList.remove('show'); return; }
   tempV.set(interactTarget.x + 0.5, interactTarget.y + 0.9, interactTarget.z + 0.5).project(camera);
@@ -78,17 +114,17 @@ function updateTouchInteract(dt) {
      automatically tightens the travel distance too. */
   const STICK_R = Math.max(36, Math.round((stickBase.offsetWidth || 118) * 0.4)), DEAD = 0.18;
   let stickId = null, stickCX = 0, stickCY = 0;
-  const clearMove = () => {
-    keys['KeyW'] = keys['KeyA'] = keys['KeyS'] = keys['KeyD'] = false;
-    player.sprint = false;
-  };
+  /* Double tap on the stick toggles sprint; a full push holds it. The latch
+     survives release so the next push sprints without re-tapping. */
+  let stickSprintLatch = false, lastStickDownAt = 0;
+  const guiOpen = () => invOpen || shopOpen || upgradeOpen || chestOpen || matchConfigOpen;
+  const clearMove = () => cancelTouchMove();
   function applyStick(e) {
     /* A thumb held on the stick while a GUI opens must stop moving the
        player: otherwise the character keeps walking (often off the island)
        behind the shop and the game seems to "fly away". */
-    if (invOpen || shopOpen || upgradeOpen || chestOpen) {
+    if (guiOpen() || !lobbyEl.classList.contains('hidden')) {
       clearMove();
-      if (stickKnob) stickKnob.style.transform = '';
       return;
     }
     const dx = e.clientX - stickCX, dy = e.clientY - stickCY;
@@ -96,16 +132,29 @@ function updateTouchInteract(dt) {
     const k = Math.min(1, d / STICK_R);
     const nx = (dx / d) * k, ny = (dy / d) * k;
     if (stickKnob) stickKnob.style.transform = `translate(${nx * STICK_R}px, ${ny * STICK_R}px)`;
+    /* Radial dead zone: the vector ramps from 0 at DEAD to 1 at a full push,
+       so intermediate deflections walk slower instead of snapping to full
+       speed. The boolean keys stay in sync for systems that still read them
+       (spectator fly, ladder climb, sprint), but player movement prefers the
+       vector and never applies both. */
+    const mag = k <= DEAD ? 0 : Math.min(1, (k - DEAD) / (1 - DEAD));
+    touchMoveVec.x = (dx / d) * mag;
+    touchMoveVec.y = -(dy / d) * mag;
+    touchMoveVec.active = true;
     keys['KeyW'] = ny < -DEAD;
     keys['KeyS'] = ny > DEAD;
     keys['KeyA'] = nx < -DEAD;
     keys['KeyD'] = nx > DEAD;
-    player.sprint = keys['KeyW'] && k > 0.9;
+    if (ny > DEAD) stickSprintLatch = false;
+    player.sprint = keys['KeyW'] && (k > 0.9 || stickSprintLatch);
   }
   stickZone.addEventListener('pointerdown', e => {
     if (stickId !== null || (!NET.started && !NET.inLobby)) return;
-    if (invOpen || shopOpen || upgradeOpen || chestOpen) return;
+    if (guiOpen() || !lobbyEl.classList.contains('hidden')) return;
     stickId = e.pointerId;
+    const now = performance.now();
+    if (now - lastStickDownAt < 300) stickSprintLatch = !stickSprintLatch;
+    lastStickDownAt = now;
     const r = stickBase.getBoundingClientRect();
     stickCX = r.left + r.width / 2; stickCY = r.top + r.height / 2;
     try { stickZone.setPointerCapture(e.pointerId); } catch (err) { }
@@ -118,11 +167,13 @@ function updateTouchInteract(dt) {
   const endStick = e => {
     if (e.pointerId !== stickId) return;
     stickId = null;
-    if (stickKnob) stickKnob.style.transform = '';
     clearMove();
   };
   stickZone.addEventListener('pointerup', endStick);
   stickZone.addEventListener('pointercancel', endStick);
+  stickZone.addEventListener('lostpointercapture', endStick);
+  /* Losing focus (tab switch, keyboard) must not leave the stick latched. */
+  addEventListener('blur', () => { stickId = null; clearMove(); });
 
   let lookId = null, lastLX = 0, lastLY = 0;
   lookZone.addEventListener('pointerdown', e => {
@@ -133,12 +184,19 @@ function updateTouchInteract(dt) {
   });
   lookZone.addEventListener('pointermove', e => {
     if (e.pointerId !== lookId) return;
-    if (invOpen || shopOpen || upgradeOpen || chestOpen || player.eliminated) return;
+    if (invOpen || shopOpen || upgradeOpen || chestOpen || matchConfigOpen || player.eliminated || !lobbyEl.classList.contains('hidden')) {
+      /* Track the finger while input is suspended so closing the panel does
+         not apply the accumulated delta as a camera jump. */
+      lastLX = e.clientX; lastLY = e.clientY;
+      return;
+    }
     const dx = e.clientX - lastLX, dy = e.clientY - lastLY;
     lastLX = e.clientX; lastLY = e.clientY;
     /* Touch look needs a much higher rad/px gain than a mouse: the old 0.0028
-       made a full swipe barely turn the camera. */
-    const s = 0.0060 * SETTINGS.sensitivity;
+       made a full swipe barely turn the camera. Scale it gently with screen
+       height so phones and tablets do not feel like different games. */
+    const viewScale = clamp(innerHeight / 760, 0.85, 1.25);
+    const s = 0.0060 * SETTINGS.sensitivity * viewScale;
     if (player.spectator) {
       player.spectatorYaw -= dx * s;
       player.spectatorPitch = clamp(player.spectatorPitch - dy * s, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
@@ -151,11 +209,18 @@ function updateTouchInteract(dt) {
   const endLook = e => { if (e.pointerId === lookId) lookId = null; };
   lookZone.addEventListener('pointerup', endLook);
   lookZone.addEventListener('pointercancel', endLook);
+  lookZone.addEventListener('lostpointercapture', endLook);
 
   function bindTouchBtn(id, onDown, onUp) {
     const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (onDown) onDown(); });
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      /* Short haptic tick where supported; silently ignored elsewhere. */
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) { }
+      if (onDown) onDown();
+    });
     const up = e => { e.preventDefault(); if (onUp) onUp(); };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
@@ -182,8 +247,11 @@ function updateTouchInteract(dt) {
   bindTouchBtn('tbJump', () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
   bindTouchBtn('tbSneak', () => { keys['ShiftLeft'] = !keys['ShiftLeft']; });
   bindTouchBtn('tbInv', () => { if (NET.started || NET.inLobby) toggleInventory(); });
+  bindTouchBtn('tbDrop', () => { if (NET.started || NET.inLobby) dropHeldItem(); });
   bindTouchBtn('tbInteract', () => {
-    if (!NET.started || !interactTarget) return;
+    if ((!NET.started && !NET.inLobby) || !interactTarget) return;
+    if (interactTarget.kind === 'matchmaster') { if (NET.inLobby) openMatchConfig(); return; }
+    if (!NET.started) return;
     if (interactTarget.kind === 'shop') openShop();
     else if (interactTarget.kind === 'upgrade') openUpgradeShop();
     else if (interactTarget.kind === 'chest') {
@@ -191,6 +259,12 @@ function updateTouchInteract(dt) {
       openChestAt(interactTarget.x, interactTarget.y, interactTarget.z, type);
     }
   });
+  /* A long press on the thumb zones must not pop the browser's context menu
+     or start a text selection. */
+  for (const id of ['touchControls', 'lobbyHud']) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('contextmenu', e => e.preventDefault());
+  }
 })();
 const hintEl = document.getElementById('hint');
 hintEl.addEventListener('click', () => {
@@ -213,9 +287,8 @@ function updateInstructionVisibility() {
     /* Opening a GUI must never leave a movement / attack input stuck from the
        touch controls, otherwise the player keeps walking (or mining) behind
        the panel and comes back to a completely different place. */
-    keys['KeyW'] = keys['KeyA'] = keys['KeyS'] = keys['KeyD'] = false;
+    cancelTouchMove();
     keys['Space'] = false;
-    player.sprint = false;
     player.eating = false;
     mining = false;
     rightMouseHeld = false;
@@ -245,7 +318,7 @@ document.addEventListener('pointerlockchange', () => {
   document.addEventListener('gesturestart', stopGesture, { passive: false });
   document.addEventListener('gesturechange', stopGesture, { passive: false });
   let lastTapAt = 0;
-  const interactive = t => !!(t && t.closest && t.closest('button, input, select, textarea, .touch-btn, .slot, .gui-slot, .cat-btn, .tab, .lobby-btn, .team-slot, .map-slot, #inventory, #chestPanel, #tbInteract'));
+  const interactive = t => !!(t && t.closest && t.closest('button, input, select, textarea, .touch-btn, .slot, .gui-slot, .cat-btn, .tab, .lobby-btn, .team-slot, .map-slot, .lobby-npc-tag, #inventory, #chestPanel, #tbInteract'));
   document.addEventListener('touchend', e => {
     if (!touchMode() || (e.touches && e.touches.length)) return;
     const now = performance.now();

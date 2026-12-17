@@ -10,7 +10,8 @@ const T = { grass_top: 0, dirt: 1, grass_side: 2, stone: 3, cobble: 4, sand: 5, 
   sandstone_side: 103, sandstone_top: 104, cactus_side: 105, cactus_top: 106, ice: 107, snow: 108, packed_ice: 109, jungle_log_side: 110, jungle_log_top: 111, jungle_leaves: 112, stone_bricks: 113, mossy_cobble: 114, marble: 115, dark_planks: 116, spruce_planks: 117, fireball: 121, ender_pearl: 122,
   chest_top: 123, chest_side: 124, chest_front: 125, ender_chest_top: 126, ender_chest_side: 127, ender_chest_front: 128,
   dark_oak_log_top: 129, dark_oak_log_side: 130, compass: 140, spectatorExit: 141, barrier: 142,
-  prismarine: 143, quartz: 144, bricks: 145, glowstone: 146 };
+  prismarine: 143, quartz: 144, bricks: 145, glowstone: 146,
+  golden_apple: 150, magic_milk: 151, bridge_egg: 152, snowball: 153, team_heal_pool: 154, team_iron_forge: 155 };
 const ITEM_START = 32;
 const PAL = { grass: ['#5d9c3f', '#579437', '#66a847', '#4f8c30'], dirt: ['#866043', '#7d5a3e', '#8f6a4b', '#78553a'], stone: ['#7f7f7f', '#787878', '#888888', '#727272'], sand: ['#dbd3a0', '#d5cc96', '#e2daa8', '#cfc78e'], end: ['#dbde9e', '#d0d394', '#e5e8a8', '#c8cb8c'], leaf: ['#3d6b28', '#345c22', '#457a2e', '#2c4f1c'], obsid: ['#1a1024', '#221535', '#150c1e', '#2a1a40'], ironb: ['#d8d8d8', '#c8c8c8', '#e8e8e8', '#bcbcbc'], log: ['#7a5a34', '#6b4f2c', '#856540', '#5e4527'], plank: ['#b08a52', '#a67f4a', '#bb945b', '#9c7743'] };
 paintTile(T.grass_top, () => noiseTile(PAL.grass, 1)); paintTile(T.dirt, () => noiseTile(PAL.dirt, 2));
@@ -198,6 +199,73 @@ const SHEARS_SPRITE = [
 { const tile = 73; const ox = (tile % TPR) * TS, oy = Math.floor(tile / TPR) * TS; const SHEAR_COLORS = { m: '#c8c8d0', h: '#8b6a3f', p: '#3a3a3a' }; const pixels = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const ch = SHEARS_SPRITE[y][x]; const c = SHEAR_COLORS[ch]; if (!c) continue; actx.fillStyle = c; actx.fillRect(ox + x, oy + y, 1, 1); pixels.push([x, y, c]); } toolPixelData[tile] = pixels; }
 function drawPotion(tile, liquidColor, glowColor) { paintTile(tile, () => { actx.fillStyle = '#8b6a3f'; actx.fillRect(7, 1, 2, 2); actx.fillStyle = '#d0d0d0'; actx.fillRect(6, 3, 4, 1); actx.fillRect(7, 4, 2, 2); actx.fillStyle = '#e8e8e8'; actx.fillRect(4, 6, 8, 1); actx.fillRect(3, 7, 10, 6); actx.fillRect(4, 13, 8, 1); actx.fillStyle = liquidColor; actx.fillRect(4, 8, 8, 5); actx.fillRect(5, 7, 6, 1); actx.fillStyle = 'rgba(255,255,255,0.6)'; actx.fillRect(5, 8, 1, 3); actx.fillStyle = glowColor; actx.fillRect(5, 9, 1, 1); actx.fillRect(9, 10, 1, 1); actx.fillRect(7, 11, 1, 1); }); }
 drawPotion(95, '#60d0ff', '#c0f0ff'); drawPotion(96, '#60ff80', '#c0ffc0'); drawPotion(97, '#c060ff', '#e0a0ff');
+
+/* Extra Bed Wars item icons (ITEMS entries live in 05a-extra-items.js). */
+paintTile(T.golden_apple, () => {
+  const rnd = mulberry32(600);
+  for (let y = 3; y < 15; y++) for (let x = 3; x < 13; x++) {
+    const dx = (x - 7.5) / 4.6, dy = (y - 9) / 5.6;
+    if (dx * dx + dy * dy > 1.0) continue;
+    actx.fillStyle = ['#f7d354', '#e0b840', '#ffd966', '#cfa530'][(rnd() * 4) | 0];
+    actx.fillRect(x, y, 1, 1);
+  }
+  actx.fillStyle = '#6b4f2c'; actx.fillRect(7, 1, 1, 3);
+  actx.fillStyle = '#5e7c16'; actx.fillRect(8, 1, 3, 2);
+  actx.fillStyle = '#fff5b0'; actx.fillRect(4, 6, 1, 2); actx.fillRect(10, 11, 1, 1);
+});
+paintTile(T.magic_milk, () => {
+  actx.fillStyle = '#8a8a8a'; actx.fillRect(3, 4, 10, 2);
+  actx.fillStyle = '#c8c8c8'; actx.fillRect(3, 4, 10, 1);
+  actx.fillStyle = '#d8d8d8'; actx.fillRect(3, 6, 10, 8);
+  actx.fillStyle = '#a0a0a0'; actx.fillRect(3, 6, 1, 8); actx.fillRect(12, 6, 1, 8);
+  actx.fillStyle = '#f8f8f8'; actx.fillRect(4, 6, 8, 5);
+  actx.fillStyle = '#ffffff'; actx.fillRect(5, 6, 6, 1); actx.fillRect(6, 8, 4, 1);
+  actx.fillStyle = '#b8b8b8'; actx.fillRect(4, 12, 8, 2);
+  actx.fillStyle = '#c060ff'; actx.fillRect(10, 9, 1, 1); actx.fillRect(7, 10, 1, 1);
+});
+paintTile(T.bridge_egg, () => {
+  for (let y = 1; y < 15; y++) for (let x = 3; x < 13; x++) {
+    const dx = (x - 7.5) / 4.4, dy = (y - 8) / 6.4;
+    if (dx * dx + dy * dy > 1) continue;
+    actx.fillStyle = dy < -0.35 ? '#ffffff' : dy > 0.45 ? '#d8d8d8' : '#f0f0f0';
+    actx.fillRect(x, y, 1, 1);
+  }
+  actx.fillStyle = '#e04a4a'; actx.fillRect(5, 5, 6, 1); actx.fillRect(4, 6, 8, 1);
+  actx.fillStyle = '#4ae0d0'; actx.fillRect(5, 10, 6, 1); actx.fillRect(4, 11, 8, 1);
+  actx.fillStyle = '#f7d354'; actx.fillRect(6, 7, 4, 1);
+});
+paintTile(T.snowball, () => {
+  const cx = 7.5, cy = 7.5;
+  for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d > 6.2) continue;
+    const t = d / 6.2;
+    actx.fillStyle = t < 0.45 ? '#ffffff' : t < 0.8 ? '#eef2f8' : '#c8d4e0';
+    actx.fillRect(x, y, 1, 1);
+  }
+  actx.fillStyle = '#ffffff'; actx.fillRect(5, 4, 2, 2);
+});
+paintTile(T.team_heal_pool, () => {
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const hx = (x - 7.5) / 6.4, hy = (8 - y) / 5.6;
+    const inHeart = Math.pow(hx * hx + hy * hy - 1, 3) - hx * hx * hy * hy * hy <= 0;
+    if (!inHeart) continue;
+    actx.fillStyle = hy > 0.2 ? '#ff8080' : hy < -0.5 ? '#b02e26' : '#e04a4a';
+    actx.fillRect(x, y, 1, 1);
+  }
+  actx.fillStyle = '#ffffff'; actx.fillRect(4, 6, 2, 2);
+  actx.fillStyle = '#7fe0a0'; actx.fillRect(7, 5, 2, 6); actx.fillRect(5, 7, 6, 2);
+});
+paintTile(T.team_iron_forge, () => {
+  actx.fillStyle = '#2a2a30'; actx.fillRect(2, 13, 12, 2);
+  actx.fillStyle = '#4a4a54'; actx.fillRect(3, 4, 10, 3); actx.fillRect(4, 7, 8, 2);
+  actx.fillStyle = '#8a8a96'; actx.fillRect(3, 4, 10, 1); actx.fillRect(4, 7, 8, 1);
+  actx.fillStyle = '#6a6a76'; actx.fillRect(5, 9, 6, 3);
+  actx.fillStyle = '#3a3a44'; actx.fillRect(4, 11, 8, 1);
+  actx.fillStyle = '#ff8a20'; actx.fillRect(6, 12, 4, 2);
+  actx.fillStyle = '#ffd966'; actx.fillRect(7, 12, 2, 1);
+  actx.fillStyle = '#c8c8d0'; actx.fillRect(2, 2, 1, 2); actx.fillRect(13, 2, 1, 2);
+});
 
 const STICK_SPRITE = ["................", "................", ".........hhh....", "........hhhhh...", "........hhhhh...", ".......hhhhh....", "......hhhhh.....", ".....hhhh.......", "....hhhh........", "...hhhh.........", "..hhhh..........", ".hhhh...........", ".hhh............", ".hh.............", ".gg.............", ".gg............."];
 { const tile = 94; const ox = (tile % TPR) * TS, oy = Math.floor(tile / TPR) * TS; const pixels = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const ch = STICK_SPRITE[y][x]; let c = null; if (ch === 'h') c = HAND_COL; else if (ch === 'g') c = HAND_DARK; if (c) { actx.fillStyle = c; actx.fillRect(ox + x, oy + y, 1, 1); pixels.push([x, y, c]); } } toolPixelData[tile] = pixels; }

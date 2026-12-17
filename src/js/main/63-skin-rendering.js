@@ -287,22 +287,39 @@ function animateModel(model, dt, e, isPlayer) {
   e._animSpeed = e._animSpeed * 0.6 + realSpeed * 0.4;
   const hv = e._animSpeed;
   if (e.onGround && hv > 0.5) e._walkPhase += dt * hv * 2.4; else e._walkPhase += dt * 1.2;
-  model.position.set(P.x, P.y, P.z); model.rotation.y = e.yaw;
+  /* Vanilla turns the body towards the direction of travel and lets the head
+     keep aiming at the look direction. Without this the model slides
+     sideways / "moonwalks" while strafing or walking backwards. */
+  if (e._bodyYaw === undefined) e._bodyYaw = e.yaw;
+  const moveLen = Math.hypot(dxA, dzA);
+  const bodyTarget = (moveLen > 1e-4 && hv > 0.6) ? Math.atan2(-dxA, -dzA) : e.yaw;
+  let bodyDelta = bodyTarget - e._bodyYaw;
+  while (bodyDelta > Math.PI) bodyDelta -= Math.PI * 2;
+  while (bodyDelta < -Math.PI) bodyDelta += Math.PI * 2;
+  e._bodyYaw += bodyDelta * Math.min(1, dt * (moveLen > 1e-4 ? 12 : 7));
+  let headYaw = e.yaw - e._bodyYaw;
+  while (headYaw > Math.PI) headYaw -= Math.PI * 2;
+  while (headYaw < -Math.PI) headYaw += Math.PI * 2;
+  model.position.set(P.x, P.y, P.z); model.rotation.y = e._bodyYaw;
   const parts = model.userData.parts; if (!parts) return;
   const { torso, headGrp, armL, armR, legL, legR } = parts;
   const amp = clamp(hv / 4.3, 0, 1) * 0.85;
   const sw = Math.sin(e._walkPhase);
-  model.rotation.x = 0; model.position.y = P.y;
+  model.rotation.x = 0;
+  /* Subtle vertical body bob, like vanilla's walk cycle. */
+  model.position.y = P.y + (e.onGround ? Math.abs(sw) * 0.045 * amp : 0);
   const headPitch = (e.pitch || 0);
   if (e.sneak) {
-    torso.rotation.x = -0.55; torso.position.y = 0.58; headGrp.rotation.x = headPitch + 0.55;
+    torso.rotation.x = -0.55; torso.position.y = 0.58; headGrp.rotation.x = headPitch + 0.55; headGrp.rotation.y = headYaw;
     const sneakAmp = clamp(hv / 4.3, 0, 1) * 0.5;
     legL.rotation.x = -0.1 + sw * sneakAmp; legR.rotation.x = -0.1 - sw * sneakAmp;
     armL.rotation.x = -0.25 - sw * sneakAmp * 0.6; armR.rotation.x = -0.25 + sw * sneakAmp * 0.6;
     armL.rotation.z = 0; armR.rotation.z = 0;
   } else {
-    torso.rotation.x = 0; torso.position.y = 0.7;
-    headGrp.rotation.x = headPitch;
+    /* Sprint lean: the torso tips into the direction of travel instead of
+       staying perfectly upright. */
+    torso.rotation.x = -Math.min(0.10, hv * 0.018); torso.position.y = 0.7;
+    headGrp.rotation.x = headPitch; headGrp.rotation.y = headYaw;
     legL.rotation.x = sw * amp; legR.rotation.x = -sw * amp;
     armL.rotation.x = -sw * amp * 0.8; armR.rotation.x = sw * amp * 0.8;
     armL.rotation.z = 0; armR.rotation.z = 0;

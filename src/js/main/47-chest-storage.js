@@ -48,23 +48,45 @@ function applyRemoteChest(data) {
     refreshChestUI();
   }
 }
-function mergeIntoStorage(storage, stack) {
+function slotOrderRange(start, end) { const out = []; for (let i = start; i < end; i++) out.push(i); return out; }
+/* Merge a stack into an ordered list of slots: matching partial stacks first,
+   then empty slots. Returns the leftover count. Durability travels with a
+   whole stack placed into an empty slot. */
+function mergeStackIntoSlots(storage, stack, order, skipIndex) {
   if (!stack) return 0;
   const def = ITEMS[stack.id]; if (!def) return stack.count;
   const max = def.stack; let count = stack.count;
-  for (let i = 0; i < storage.length && count > 0; i++) {
+  for (const i of order) {
+    if (i === skipIndex) continue;
     const s = storage[i];
-    if (s && s.id === stack.id && s.count < max) { const m = Math.min(max - s.count, count); s.count += m; count -= m; }
+    if (s && s.id === stack.id && s.count < max) { const m = Math.min(max - s.count, count); s.count += m; count -= m; if (!count) return 0; }
   }
-  for (let i = 0; i < storage.length && count > 0; i++) {
-    if (!storage[i]) { storage[i] = { id: stack.id, count: Math.min(max, count) }; count -= storage[i].count; }
+  for (const i of order) {
+    if (i === skipIndex) continue;
+    if (storage[i]) continue;
+    const m = Math.min(max, count);
+    const st = { id: stack.id, count: m };
+    if (typeof stack.durability === 'number') st.durability = stack.durability;
+    storage[i] = st; count -= m;
+    if (!count) return 0;
   }
   return count;
+}
+function mergeIntoStorage(storage, stack) {
+  return mergeStackIntoSlots(storage, stack, slotOrderRange(0, storage.length), -1);
+}
+/* Vanilla quick-move: pull source[index] into the destination slots (partial
+   merges first, then empties) in the given order; leftovers stay in place. */
+function quickMoveStack(source, index, order, dest) {
+  const stack = source[index]; if (!stack) return;
+  const target = dest || source;
+  const leftover = mergeStackIntoSlots(target, stack, order, target === source ? index : -1);
+  if (leftover <= 0) source[index] = null; else stack.count = leftover;
 }
 function attachChestSlotEvents(el, index) {
   el.dataset.slotKind = 'chest'; el.dataset.slotIndex = String(index);
   el.addEventListener('mousedown', e => { if (e.button === 0 || e.button === 2) beginSlotDrag('chest', index, e.button); });
-  el.addEventListener('click', e => { if (consumeSuppressedSlotClick('click')) return; chestSlotClick(index, e); });
+  el.addEventListener('click', e => { if (consumeSuppressedSlotClick('click')) return; if (e.detail >= 2) gatherItem(index, 'chest'); else chestSlotClick(index, e); });
   el.addEventListener('contextmenu', e => { e.preventDefault(); if (consumeSuppressedSlotClick('contextmenu')) return; rmbSlotAction('chest', index); });
   el.addEventListener('mouseenter', () => { if (!chestInv) return; const st = chestInv[index]; if (!st) { hideTooltip(); return; } showTooltipForStack(st); });
   el.addEventListener('mouseleave', hideTooltip);
@@ -145,10 +167,10 @@ function chestSlotClick(index, e) {
   if (!chestInv) return;
   const cur = chestInv[index];
   if (e && e.shiftKey) {
-    if (!cur) return;
-    const leftover = addItemStack(cur);
-    if (leftover <= 0) chestInv[index] = null;
-    else cur.count = leftover;
+    if (!cur || player.spectator) return;
+    /* Vanilla chest quick-move fills the main inventory (9-35) before the
+       hotbar, so freshly stored loot never pushes your combat items out. */
+    quickMoveStack(chestInv, index, slotOrderRange(9, 36).concat(slotOrderRange(0, 9)), inv);
     syncActiveChest(); updateUI();
     return;
   }

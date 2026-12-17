@@ -34,6 +34,8 @@ function slotFromEvent(e) {
 function beginSlotDrag(kind, index, button) {
   if (player.spectator) return;
   if (button !== 0 && button !== 2) return;
+  /* A new gesture always wins over a stale suppression window. */
+  suppressSlotEventUntil = 0; suppressSlotEventType = '';
   slotDrag = { kind, index, button, visited: [], active: false };
 }
 function dragVisit(slot) {
@@ -61,7 +63,12 @@ function dragVisit(slot) {
 function finishSlotDrag() {
   if (!slotDrag) return;
   const drag = slotDrag; slotDrag = null;
-  if (!drag.active || !cursorItem) { updateUI(); return; }
+  if (!drag.active) { updateUI(); return; }
+  /* Swallow the click/contextmenu that follows an active drag, even when no
+     slot accepted the stack. */
+  suppressSlotEventUntil = performance.now() + 250;
+  suppressSlotEventType = drag.button === 2 ? 'contextmenu' : 'click';
+  if (!cursorItem) { updateUI(); return; }
   const id = cursorItem.id, max = ITEMS[id] ? ITEMS[id].stack : 64;
   const targets = [];
   for (const v of drag.visited) {
@@ -70,31 +77,53 @@ function finishSlotDrag() {
     const room = s ? max - s.count : max;
     if (room > 0) targets.push({ v, room, stack: s });
   }
-  if (!targets.length) { updateUI(); return; }
-  if (drag.button === 2) {
-    /* Right drag: one item per visited slot. */
-    for (const t of targets) {
-      if (cursorItem.count <= 0) break;
-      if (t.stack) t.stack.count++;
-      else setSlotStackAt(t.v.kind, t.v.index, { id, count: 1 });
-      cursorItem.count--;
-    }
-  } else {
-    /* Left drag: round-robin, so every slot ends up with an even share. */
-    let i = 0, guard = 0;
-    while (cursorItem.count > 0 && guard++ < 4096) {
-      const t = targets[i % targets.length];
-      if (t.room <= 0) { i++; if (i > targets.length * max) break; continue; }
-      if (!t.stack) { t.stack = { id, count: 0 }; setSlotStackAt(t.v.kind, t.v.index, t.stack); }
-      t.stack.count++; t.room--; cursorItem.count--; i++;
+  if (targets.length) {
+    if (drag.button === 2) {
+      /* Right drag: one item per visited slot. */
+      for (const t of targets) {
+        if (cursorItem.count <= 0) break;
+        if (t.stack) t.stack.count++;
+        else {
+          const st = { id, count: 1 };
+          if (typeof cursorItem.durability === 'number') st.durability = cursorItem.durability;
+          setSlotStackAt(t.v.kind, t.v.index, st);
+        }
+        cursorItem.count--;
+      }
+    } else {
+      /* Left drag: round-robin, so every slot ends up with an even share. */
+      let i = 0, guard = 0;
+      while (cursorItem.count > 0 && guard++ < 4096) {
+        const t = targets[i % targets.length];
+        if (t.room <= 0) { i++; if (i > targets.length * max) break; continue; }
+        if (!t.stack) {
+          t.stack = { id, count: 0 };
+          if (typeof cursorItem.durability === 'number') t.stack.durability = cursorItem.durability;
+          setSlotStackAt(t.v.kind, t.v.index, t.stack);
+        }
+        t.stack.count++; t.room--; cursorItem.count--; i++;
+      }
     }
   }
   if (cursorItem.count <= 0) cursorItem = null;
-  suppressSlotEventUntil = performance.now() + 120;
-  suppressSlotEventType = drag.button === 2 ? 'contextmenu' : 'click';
   if (drag.visited.some(v => v.kind === 'chest')) syncActiveChest();
+  updateUI();
+}
+/* pointercancel / tab hide / window blur can eat the mouseup, leaving the
+   drag armed forever. Abort it and swallow the trailing synthetic event. */
+function cancelSlotDrag() {
+  if (!slotDrag) return;
+  const drag = slotDrag; slotDrag = null;
+  if (drag.active) { suppressSlotEventUntil = performance.now() + 250; suppressSlotEventType = drag.button === 2 ? 'contextmenu' : 'click'; }
   updateUI();
 }
 document.addEventListener('mousemove', e => { if (slotDrag) dragVisit(slotFromEvent(e)); });
 document.addEventListener('mouseup', () => { if (slotDrag) finishSlotDrag(); });
-addEventListener('blur', () => { slotDrag = null; });
+document.addEventListener('pointercancel', cancelSlotDrag);
+document.addEventListener('touchcancel', cancelSlotDrag);
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelSlotDrag(); });
+addEventListener('blur', cancelSlotDrag);
+/* Keep the browser menu from popping up when a right-drag ends off-slot. */
+document.addEventListener('contextmenu', e => {
+  if (suppressSlotEventType === 'contextmenu' && performance.now() < suppressSlotEventUntil) e.preventDefault();
+}, true);

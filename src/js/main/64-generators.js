@@ -2,6 +2,29 @@
    25. GENERATORS  (nearest-player authority)
    ========================================================================== */
 const tempV = new THREE.Vector3();
+/* Team upgrades that touch the base economy. Iron Forge speeds up a team's
+   own iron/gold generators; Heal Pool regenerates the local player near their
+   base island. Both keys are normalised by 65-shop-upgrade-match.js. */
+function genOwnerTeam(gen) {
+  let best = null, bestD = 18;
+  for (const t of TEAMS) { const d = Math.hypot(gen.pos.x - t.x, gen.pos.z - t.z); if (d < bestD) { bestD = d; best = t; } }
+  return best;
+}
+function forgeSpeedMultiplier(gen) {
+  const owner = genOwnerTeam(gen);
+  const lvl = (owner && teamUpgrades[owner.name] && teamUpgrades[owner.name].ironForge) || 0;
+  return lvl > 0 ? 1 + lvl * 0.5 : 1;
+}
+let healPoolAccum = 0;
+function updateHealPool(dt) {
+  const tu = teamUpgrades[PLAYER_TEAM.name];
+  const lvl = (tu && tu.healPool) || 0;
+  if (lvl <= 0 || player.eliminated || player.spectator || player.respawnCooldown > 0) { healPoolAccum = 0; return; }
+  const d = Math.hypot(player.pos.x - PLAYER_TEAM.x, player.pos.z - PLAYER_TEAM.z);
+  if (d >= 14 || player.health >= player.maxHealth) { healPoolAccum = 0; return; }
+  healPoolAccum += dt;
+  if (healPoolAccum >= 1.5) { healPoolAccum -= 1.5; player.health = Math.min(player.maxHealth, player.health + 1); updateHealthBar(); }
+}
 function nearestPlayerIdToGen(gen, maxD) {
   const me = NET.myId || 'local';
   /* Allocation-free nearest-player search: this runs for every generator on
@@ -22,10 +45,12 @@ function nearestPlayerIdToGen(gen, maxD) {
 }
 function updateGenerators(dt) {
   if (matchStarting) return;
+  updateHealPool(dt);
   const myId = NET.myId || 'local';
   for (let gi = 0; gi < generators.length; gi++) {
     const gen = generators[gi];
-    gen.cooldown = Math.max(0, gen.cooldown - dt);
+    const forgeMult = (gen.type === 'iron' || gen.type === 'gold') ? forgeSpeedMultiplier(gen) : 1;
+    gen.cooldown = Math.max(0, gen.cooldown - dt * forgeMult);
     if (gen.cooldown <= 0) { if (gen.accumulated < gen.maxAccum) { gen.accumulated++; gen.cooldown = gen.max; } }
     let authorityId = nearestPlayerIdToGen(gen, 3.5);
     /* Bots never run this branch themselves; on the host they are simulated

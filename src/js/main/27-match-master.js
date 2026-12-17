@@ -95,7 +95,11 @@ function closeMatchConfig(silent) {
 function tryLobbyInteract() {
   if (!NET.inLobby) return false;
   const { entity } = getCrosshairTarget();
-  if (entity && entity.entity && entity.entity.isLobbyNpc) { openMatchConfig(); return true; }
+  /* Touch players get the forgiving near-aim cone; mouse players keep the
+     exact raycast behaviour they had before. */
+  const ent = entity && entity.entity;
+  const npc = (ent && ent.isLobbyNpc) ? ent : (!ent && isTouchMode() ? lobbyNpcAim() : null);
+  if (npc) { openMatchConfig(); return true; }
   return false;
 }
 document.getElementById('matchConfigClose').addEventListener('click', () => closeMatchConfig());

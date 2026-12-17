@@ -90,7 +90,9 @@ const SHOP_CATS = [
     items: [
       { giveId: 'potion_speed', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Speed potion (30s). Rush across the map in seconds.' },
       { giveId: 'potion_jump', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Jump boost potion (30s). Leap onto enemy islands.' },
-      { giveId: 'potion_invis', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Invisibility potion (20s). Sneak past defenders.' }
+      { giveId: 'potion_invis', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Invisibility potion (20s). Sneak past defenders.' },
+      { giveId: 'golden_apple', giveCount: 1, costId: 'gold_ingot', costCount: 3, desc: 'Golden Apple. Heals 4 HP and shields 4 more with absorption.' },
+      { giveId: 'magic_milk', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'Magic Milk. Instantly clears your potion effects.' }
     ]
   },
   {
@@ -98,7 +100,9 @@ const SHOP_CATS = [
     items: [
       { giveId: 'fireball', giveCount: 1, costId: 'iron_ingot', costCount: 40, desc: 'Fireball. Blast players and bridges apart.' },
       { giveId: 'b24', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'TNT. Light the fuse and blow a hole in their defence.' },
-      { giveId: 'ender_pearl', giveCount: 1, costId: 'emerald', costCount: 4, desc: 'Ender pearl. Teleport straight to your target.' }
+      { giveId: 'ender_pearl', giveCount: 1, costId: 'emerald', costCount: 4, desc: 'Ender pearl. Teleport straight to your target.' },
+      { giveId: 'snowball', giveCount: 8, costId: 'iron_ingot', costCount: 12, desc: 'Eight snowballs. Knock enemies off bridges.' },
+      { giveId: 'bridge_egg', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Bridge Egg. Throws a wool bridge along its path.' }
     ]
   }
 ];
@@ -254,8 +258,25 @@ const upgradeResEl = document.getElementById('upgradeRes');
 const UPGRADE_DEFS = [
   { key: 'sharpness', name: 'Sharpened Swords', icon: 'iron_sword', max: 1, costs: [4], tiers: ['Sharpness I'], desc: 'Your team\'s swords gain Sharpness I (+1.25 damage).' },
   { key: 'protection', name: 'Reinforced Armor', icon: 'iron_chest', max: 4, costs: [2, 4, 8, 16], tiers: ['Protection I', 'Protection II', 'Protection III', 'Protection IV'], desc: 'All damage taken by your team is reduced by 4% per tier.' },
-  { key: 'haste', name: 'Maniac Miner', icon: 'gold_pickaxe', max: 2, costs: [2, 4], tiers: ['Haste I', 'Haste II'], desc: 'Your team mines blocks 20% faster per tier.' }
+  { key: 'haste', name: 'Maniac Miner', icon: 'gold_pickaxe', max: 2, costs: [2, 4], tiers: ['Haste I', 'Haste II'], desc: 'Your team mines blocks 20% faster per tier.' },
+  { key: 'healPool', name: 'Heal Pool', icon: 'team_heal_pool', max: 1, costs: [2], tiers: ['Regeneration'], desc: 'Regenerate health while you stay near your own base island.' },
+  { key: 'ironForge', name: 'Iron Forge', icon: 'team_iron_forge', max: 4, costs: [2, 4, 6, 8], tiers: ['+50% speed', '+100% speed', '+150% speed', '+200% speed'], desc: 'Your team\'s iron and gold generators run faster.' }
 ];
+/* New upgrade keys must exist on every team object: applyTeamUpgrade ignores
+   unknown keys, and several match resets rebuild the object with only the
+   original three. Normalise lazily instead of touching those files. */
+function ensureTeamUpgradeKeys(teamName) {
+  const tu = teamUpgrades[teamName];
+  if (!tu) return null;
+  for (const up of UPGRADE_DEFS) if (!(up.key in tu)) tu[up.key] = 0;
+  return tu;
+}
+const _baseApplyTeamUpgrade = applyTeamUpgrade;
+applyTeamUpgrade = function (teamName, key, lvl) {
+  ensureTeamUpgradeKeys(teamName);
+  return _baseApplyTeamUpgrade(teamName, key, lvl);
+};
+ensureTeamUpgradeKeys(PLAYER_TEAM.name);
 let _upgradeBuilt = false;
 const upgradeSlotEls = [];
 function buildUpgradeUI() {
@@ -277,7 +298,7 @@ function buildUpgradeUI() {
   updateUpgradeUI();
 }
 function showUpgradeTip(up, e) {
-  const lvl = teamUpgrades[PLAYER_TEAM.name][up.key];
+  const lvl = teamUpgrades[PLAYER_TEAM.name][up.key] || 0;
   const maxed = lvl >= up.max;
   const cost = maxed ? 0 : up.costs[lvl];
   let html = `<div class="st-name">${up.name}</div>`;
@@ -293,7 +314,7 @@ function showUpgradeTip(up, e) {
 function updateUpgradeUI() {
   const tu = teamUpgrades[PLAYER_TEAM.name];
   for (const { el, up, price } of upgradeSlotEls) {
-    const lvl = tu[up.key]; const maxed = lvl >= up.max;
+    const lvl = tu[up.key] || 0; const maxed = lvl >= up.max;
     price.innerHTML = '';
     if (maxed) { price.className = 'price maxed'; price.textContent = 'MAX'; }
     else {
@@ -308,11 +329,11 @@ function updateUpgradeUI() {
   fillResourceBar(upgradeResEl);
 }
 function buyUpgrade(up) {
-  const tu = teamUpgrades[PLAYER_TEAM.name]; const lvl = tu[up.key];
+  const tu = ensureTeamUpgradeKeys(PLAYER_TEAM.name); const lvl = tu[up.key] || 0;
   if (lvl >= up.max) { showMessage(up.name + ' is already maxed!', '#ffcc44'); return; }
   const cost = up.costs[lvl];
   if (countItem('diamond') < cost) { showMessage('Not enough Diamonds', '#ff6666'); return; }
-  consumeItem('diamond', cost); tu[up.key]++;
+  consumeItem('diamond', cost); tu[up.key] = lvl + 1;
   const newLevel = tu[up.key];
   /* Broadcast the team-wide purchase. Applying locally first keeps the buyer
      responsive; the message is idempotent (max level wins) for everyone else. */

@@ -4,6 +4,10 @@
    monitor and a throttled background tab see identical combat timing. */
 const COMBAT_TICK_MS = COMBAT_1_9_CONFIG.TICK_MS;
 let combatTickAccumulator = 0;
+/* Whole combat ticks elapsed since load. Input windows (W-tap) compare this
+   counter instead of wall-clock time so they stay deterministic with the
+   fixed 20 TPS simulation. */
+let combatTickCount = 0;
 function getHeldCombatProfile() {
   const stack = heldStack();
   const def = stack ? ITEMS[stack.id] : null;
@@ -52,6 +56,7 @@ function knockbackVerticalFromSprint(sprinting) {
 }
 /* One fixed tick of combat timers, called 20 times per simulated second. */
 function stepCombatTimers() {
+  combatTickCount++;
   player.ticksSinceLastSwing = Math.min(1e6, player.ticksSinceLastSwing + 1);
   player.attackStrengthTicker = player.ticksSinceLastSwing / COMBAT_1_9_CONFIG.TICKS_PER_SECOND;
   if (player.hurtTicks > 0) {
@@ -127,7 +132,7 @@ function requestGamePointerLock() {
     if (p && typeof p.catch === 'function') p.catch(() => { });
   } catch (e) { }
 }
-let lastW = 0;
+let lastWTapTick = -999;
 let invOpen = false, shopOpen = false, upgradeOpen = false, chestOpen = false, camMode = 0;
 /* Third-person boom length, eased back out after a wall clipped it in. */
 let camBoomDist = 4.0;
@@ -199,7 +204,12 @@ addEventListener('keydown', e => {
     }
     return;
   }
-  if (code === 'KeyW') { const now = performance.now(); if (now - lastW < 320) player.sprint = true; lastW = now; player.sprintResetReady = true; }
+  /* Double-tap W starts a sprint. The window is measured in combat ticks so
+     the same key sequence always produces the same result at any frame rate. */
+  if (code === 'KeyW') {
+    if (combatTickCount - lastWTapTick <= PVP_FEEL.wTapTicks) player.sprint = true;
+    lastWTapTick = combatTickCount;
+  }
   if (code === 'KeyQ') { dropHeldItem(); e.preventDefault(); }
   if (code === 'KeyF') { swapOffhandWithHotbar(); e.preventDefault(); }
   if (code === 'KeyT') { openChat(); e.preventDefault(); return; }
@@ -234,7 +244,9 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   const code = mappedKeyCode(e);
   keys[code] = false;
-  if (code === 'KeyW') { player.sprint = false; player.sprintResetReady = true; }
+  /* Releasing W while sprinting is the W-tap: the next hit inside the combo
+     window gets the sprint-reset knockback. Merely walking never arms it. */
+  if (code === 'KeyW') { if (player.sprint) player.sprintResetReady = true; player.sprint = false; }
 });
 addEventListener('mousemove', e => {
   if (document.pointerLockElement !== renderer.domElement) return;

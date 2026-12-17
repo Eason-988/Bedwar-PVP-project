@@ -66,8 +66,8 @@ function attachSlotEvents(el, index, kind) {
   el.addEventListener('click', e => {
     if (consumeSuppressedSlotClick('click')) return;
     if (kind === 'inv') { if (e.detail >= 2) gatherItem(index); else slotClick(index, e); }
-    else if (kind === 'armor') armorSwapClick(index);
-    else if (kind === 'offhand') offhandSlotClick();
+    else if (kind === 'armor') armorSwapClick(index, e);
+    else if (kind === 'offhand') offhandSlotClick(e);
   });
   el.addEventListener('contextmenu', e => {
     e.preventDefault();

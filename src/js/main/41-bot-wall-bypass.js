@@ -876,8 +876,11 @@
           } else if (bot.stuckTicks >= 3) {
             /* Mid-fight, a stationary bot is usually circling a target it can
                still hit: keep the target and reposition instead of abandoning
-               combat (which used to send it back to the base mid-duel). */
-            const keepFighting = bot.state === BOT_STATES.ATTACK_PLAYER && bot.targetEnemy && meleeTargetDist <= 6.0;
+               combat (which used to send it back to the base mid-duel). The
+               range must be the real melee reach, not 6 blocks: a target on
+               the far side of a gap is unreachable and keeping it made the
+               abort -> jump -> abort loop repeat forever. */
+            const keepFighting = bot.state === BOT_STATES.ATTACK_PLAYER && bot.targetEnemy && meleeTargetDist <= 3.6;
             bot.path.length = 0;
             bot.forceRepath = true;
             bot.bridging = false;

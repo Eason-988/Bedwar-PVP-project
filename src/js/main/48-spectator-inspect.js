@@ -65,7 +65,11 @@ function slotClick(index, e) {
   if (st && st.id === 'spectator_exit') { returnToLobby(); return; }
   if (st && st.id === 'spectator_compass') { spectatorCycleTarget(1); setSpectatorMode('third'); return; }
   if (player.spectator) return;
-  if (chestOpen && e && e.shiftKey) { depositToChest(index); return; }
+  if (e && e.shiftKey && (invOpen || chestOpen)) {
+    if (chestOpen) depositToChest(index);
+    else quickMoveInventory(index);
+    return;
+  }
   const cur = inv[index];
   if (cursorItem) {
     if (cur && cur.id === cursorItem.id) { const max = ITEMS[cur.id].stack; const move = Math.min(max - cur.count, cursorItem.count); cur.count += move; cursorItem.count -= move; if (cursorItem.count <= 0) cursorItem = null; }
@@ -73,9 +77,26 @@ function slotClick(index, e) {
   } else if (cur) { cursorItem = cur; inv[index] = null; }
   updateUI();
 }
-function armorSwapClick(index) {
+/* Shift-click without a chest: hotbar <-> main inventory (armour equips into
+   an empty matching slot first), merging partial stacks before empties. */
+function quickMoveInventory(index) {
+  const stack = inv[index]; if (!stack) return;
+  const def = ITEMS[stack.id];
+  if (def && def.kind === 'armor' && !player.armor[def.slot]) { equipArmorFromSlot(index, def); return; }
+  quickMoveStack(inv, index, index < 9 ? slotOrderRange(9, 36) : slotOrderRange(0, 9), inv);
+  updateUI();
+}
+function armorSwapClick(index, e) {
   if (player.spectator) return;
   const key = ARMOR_SLOT_ORDER[index]; if (!key) return;
+  if (e && e.shiftKey) {
+    const cur = player.armor[key]; if (!cur) return;
+    const leftover = addItemStack({ id: cur, count: 1 });
+    if (leftover > 0) return;
+    player.armor[key] = null;
+    updateArmorTier(); updateHealthBar(); updateUI();
+    return;
+  }
   const current = player.armor[key];
   if (cursorItem) {
     const def = ITEMS[cursorItem.id];

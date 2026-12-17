@@ -16,9 +16,9 @@
       attackTicks: {wood: 25, copper: 25, stone: 25, iron: 22.2, diamond: 20, netherite: 20},
       damage: {wood: 7, copper: 9, stone: 9, iron: 9, diamond: 9, netherite: 10}
     },
-    knockbackStick: {attackTicks: 5, damage: 1},
+    knockbackStick: {attackTicks: 5, damage: 1, kb: 22, vertical: 8.5},
     crit: {minCharge: 0.9, multiplier: 1.5},
-    sweep: {minCharge: 0.9, damage: 1.0, radius: 3.0, arcCos: 0.1},
+    sweep: {minCharge: 0.9, damage: 1.0, radius: 3.0, arcCos: 0.1, kbVertical: 4.6},
     knockback: {base: 0.4, sprintBonus: 0.5, horizontalUnit: 15, vertical: 0.26, sprintVertical: 0.09, verticalUnit: 20},
     invulnerabilityTicks: 10,
     /* Ender Pearl (Java 26.3): 20-tick (1s) throw cooldown, 5 self-damage on
@@ -38,7 +38,10 @@
     hurtSeconds: 0.5,           // 10-tick invulnerability window
     separationRadius: 0.8,
     critMultiplier: 1.5,
-    swordBlockReduction: 0.20   // Hypixel 1.8.9 sword block: -20% damage
+    swordBlockReduction: 0.20,  // Hypixel 1.8.9 sword block: -20% damage
+    wTapTicks: 7,              // W double-tap window, on the 20 TPS clock
+    ceilingKbCap: 2.2,          // vertical pop when the victim is under a ceiling
+    wallKbScale: 0.35          // horizontal push when the victim is against a wall
   };
   function pvpHorizontalKb(sprintReset) {
     return PVP_FEEL.sprintSpeed * PVP_FEEL.kbSpeedMultiplier * (sprintReset ? PVP_FEEL.sprintResetKb : 1);
