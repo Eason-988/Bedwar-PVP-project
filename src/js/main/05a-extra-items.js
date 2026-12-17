@@ -3,10 +3,11 @@
    Registered after the base ITEMS table (05-combat-config.js) so the shop can
    sell Hypixel-style consumables and throwables without touching the core.
    ========================================================================== */
-/* Golden Apple: the heal is applied by the eating loop, the `absorption`
-   marker effect is converted into real absorption by 52-arrows-throwables.js
-   (the marker's duration becomes the absorption timer). */
-ITEMS['golden_apple'] = { id: 'golden_apple', name: 'Golden Apple', tile: T.golden_apple, stack: 16, kind: 'consumable', heal: 4, effect: 'absorption', effectDuration: 60 };
+/* Golden Apple: the heal is applied by the eating loop, the `absorption` and
+   `regen` marker effects are converted into real absorption / regeneration by
+   52-arrows-throwables.js (each marker's value is its duration in seconds).
+   Vanilla: Absorption I for 2 minutes + Regeneration II for 5 seconds. */
+ITEMS['golden_apple'] = { id: 'golden_apple', name: 'Golden Apple', tile: T.golden_apple, stack: 16, kind: 'consumable', heal: 4, effects: { absorption: 120, regen: 5 } };
 /* Magic Milk: the `milk` marker is consumed by the same tick, which clears
    speed / jump / invisibility. */
 ITEMS['magic_milk'] = { id: 'magic_milk', name: 'Magic Milk', tile: T.magic_milk, stack: 1, kind: 'consumable', effect: 'milk', effectDuration: 1 };

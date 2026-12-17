@@ -91,7 +91,7 @@ const SHOP_CATS = [
       { giveId: 'potion_speed', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Speed potion (30s). Rush across the map in seconds.' },
       { giveId: 'potion_jump', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Jump boost potion (30s). Leap onto enemy islands.' },
       { giveId: 'potion_invis', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Invisibility potion (20s). Sneak past defenders.' },
-      { giveId: 'golden_apple', giveCount: 1, costId: 'gold_ingot', costCount: 3, desc: 'Golden Apple. Heals 4 HP and shields 4 more with absorption.' },
+      { giveId: 'golden_apple', giveCount: 1, costId: 'gold_ingot', costCount: 3, desc: 'Golden Apple. Heals 4 HP, shields 4 more with Absorption (2 min) and adds Regeneration II (5s).' },
       { giveId: 'magic_milk', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'Magic Milk. Instantly clears your potion effects.' }
     ]
   },

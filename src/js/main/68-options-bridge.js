@@ -12,6 +12,17 @@ function applyGameOptions(o) {
     SETTINGS.sensitivity = clamp(Number(o.sensitivity) || 1, 0.35, 2.5);
     SETTINGS.volume = clamp(Number(o.masterVolume) / 100 || 0, 0, 1);
     try { SFX.setVolume(SETTINGS.volume); } catch (e) { }
+    /* The vanilla-style sliders control the matching mixer channels. */
+    try {
+      SFX.setChannelVolumes({
+        blocks: (Number(o.blocksVolume) || 0) / 100,
+        players: (Number(o.playersVolume) || 0) / 100,
+        friendly: (Number(o.friendlyVolume) || 0) / 100,
+        hostile: (Number(o.hostileVolume) || 0) / 100,
+        ambient: (Number(o.ambientVolume) || 0) / 100,
+        ui: (Number(o.uiVolume) || 0) / 100
+      });
+    } catch (e) { }
     viewBobbingOn = o.viewBobbing !== false;
     const rd = clamp(Number(o.renderDistance) || 16, 2, 32);
     if (scene.fog) {

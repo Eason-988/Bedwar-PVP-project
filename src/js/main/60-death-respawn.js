@@ -48,7 +48,7 @@ function respawnPlayer() {
   exitSpectator();
   if (gameMode === 'pvp') givePvpLoadout(); else ensureRespawnKit();
   SFX.respawn();
-  player.health = player.maxHealth; player.absorption = 0; player.absorptionTimer = 0; player.regenTimer = 0;
+  player.health = player.maxHealth; player.absorption = 0; player.absorptionTimer = 0; player.regenTimer = 0; player.regenTick = 0;
   player.pos.set(PLAYER_TEAM.spawnX, BASE_Y + 2, PLAYER_TEAM.spawnZ);
   player.yaw = Math.atan2(PLAYER_TEAM.x, PLAYER_TEAM.z); player.pitch = 0;
   player.vel.set(0, 0, 0);
@@ -72,7 +72,7 @@ function startRespawnCooldown() {
   player.respawnCooldown = gameMode === 'pvp' ? PVP_RESPAWN_SECONDS : 5.0;
   player.respawning = true;
   enterSpectator({ fromDeath: true });
-  player.health = 0; player.absorption = 0; player.absorptionTimer = 0; player.regenTimer = 0; player.hurtTime = 0;
+  player.health = 0; player.absorption = 0; player.absorptionTimer = 0; player.regenTimer = 0; player.regenTick = 0; player.hurtTime = 0;
   player.hurtTimer = 0; player.damageTiltTimer = 0; player.swordBlocking = false;
   player.pos.set(PLAYER_TEAM.spawnX, BASE_Y + 2, PLAYER_TEAM.spawnZ);
   player.vel.set(0, 0, 0); player.knockbackTime = 0; player.noFallDamageUntil = 0;

@@ -44,7 +44,7 @@ function resetLocalPlayerForMatch() {
   player.hurtTime = 0; player.hurtTicks = 0; player.lastHurt = 0; player.hurtTimer = 0;
   player.knockbackTime = 0; player.spawnProtection = 0; player.spawnProtectUntil = 0;
   player.lastDamageSource = null; player.lastDamageTime = 0;
-  player.effects.speed = 0; player.effects.jump = 0; player.effects.invis = 0;
+  player.effects.speed = 0; player.effects.jump = 0; player.effects.invis = 0; player.effects.absorption = 0; player.effects.regen = 0;
   player.offhand = null; player.offhandCount = 0;
   player.armor.helmet = null; player.armor.chest = null; player.armor.legs = null; player.armor.boots = null;
   for (let i = 0; i < 36; i++) inv[i] = null;

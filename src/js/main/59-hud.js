@@ -20,7 +20,30 @@ function drawShield(ctx, x, y, size, filled, outlineOnly) {
 }
 const healthCanvasEl = document.getElementById('healthCanvas');
 const armorCanvasEl = document.getElementById('armorCanvas');
+const absorptionCanvasEl = document.getElementById('absorptionCanvas');
 let lastHealthKey = '';
+/* Absorption (golden apple) is a second row of yellow hearts ABOVE the normal
+   HP bar, like vanilla: extra HP must stay visible even at full health, which
+   the old same-row drawing could never show (10 red hearts already fill it). */
+function drawAbsorptionRow(absorption) {
+  const c = absorptionCanvasEl; const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  c.style.display = absorption > 0 ? 'block' : 'none';
+  if (absorption <= 0) return;
+  const hearts = 10, heartSize = 18, gap = 4;
+  const startX = 2; const startY = (c.height - heartSize) / 2;
+  const capped = Math.min(absorption, hearts * 2);
+  for (let i = 0; i < hearts; i++) {
+    const inSlot = Math.max(0, Math.min(capped - i * 2, 2));
+    if (inSlot <= 0) continue;
+    const x = startX + i * (heartSize + gap);
+    drawHeart(ctx, x - 1, startY - 1, heartSize + 2, '#4a3400');
+    if (inSlot >= 2) drawHeart(ctx, x, startY, heartSize, '#ffd966');
+    else { ctx.save(); ctx.beginPath(); ctx.rect(x, startY, heartSize / 2, heartSize); ctx.clip(); drawHeart(ctx, x, startY, heartSize, '#ffd966'); ctx.restore(); }
+    ctx.fillStyle = 'rgba(255,250,180,0.55)';
+    ctx.fillRect(x + heartSize * 0.2, startY + heartSize * 0.1, heartSize * 0.25, heartSize * 0.2);
+  }
+}
 function updateHealthBar() {
   /* While following a player the bars describe that player. armourPointsFor()
      keeps the local combat maths untouched. */
@@ -37,19 +60,13 @@ function updateHealthBar() {
   const startX = 2; const startY = (c.height - heartSize) / 2;
   for (let i = 0; i < hearts; i++) {
     const x = startX + i * (heartSize + gap);
-    const slotStart = i * 2; const slotEnd = (i + 1) * 2;
-    const redStart = 0, redEnd = health;
-    const yellowStart = health, yellowEnd = health + absorption;
-    const redIn = Math.max(0, Math.min(slotEnd, redEnd) - Math.max(slotStart, redStart));
-    const yellowIn = Math.max(0, Math.min(slotEnd, yellowEnd) - Math.max(slotStart, yellowStart));
+    const slotStart = i * 2;
+    const redIn = Math.max(0, Math.min(health - slotStart, 2));
     drawHeart(ctx, x, startY, heartSize, '#3a0000');
-    if (yellowIn > 0) {
-      if (yellowIn >= 2) drawHeart(ctx, x, startY, heartSize, '#ffd966');
-      else { ctx.save(); ctx.beginPath(); ctx.rect(x, startY, heartSize / 2, heartSize); ctx.clip(); drawHeart(ctx, x, startY, heartSize, '#ffd966'); ctx.restore(); }
-    }
     if (redIn >= 2) { drawHeart(ctx, x, startY, heartSize, '#ff2222'); ctx.fillStyle = 'rgba(255,150,150,0.5)'; ctx.fillRect(x + heartSize * 0.2, startY + heartSize * 0.1, heartSize * 0.25, heartSize * 0.2); }
     else if (redIn >= 1) { ctx.save(); ctx.beginPath(); ctx.rect(x, startY, heartSize / 2, heartSize); ctx.clip(); drawHeart(ctx, x, startY, heartSize, '#ff2222'); ctx.restore(); }
   }
+  drawAbsorptionRow(absorption);
   const ca = armorCanvasEl; const actx2 = ca.getContext('2d');
   actx2.clearRect(0, 0, ca.width, ca.height);
   const fullShields = Math.floor(armorPoints / 2);
@@ -74,6 +91,8 @@ function updateEffectDisplay(dt) {
   if (player.effects.speed > 0) { html += `<span style="color:#60d0ff">SPEED ${Math.ceil(player.effects.speed)}s</span>`; has = true; }
   if (player.effects.jump > 0) { html += `<span style="color:#60ff80">JUMP ${Math.ceil(player.effects.jump)}s</span>`; has = true; }
   if (player.effects.invis > 0) { html += `<span style="color:#c060ff">INVIS ${Math.ceil(player.effects.invis)}s</span>`; has = true; }
+  if (player.absorptionTimer > 0) { html += `<span style="color:#ffd966">ABSORB ${Math.ceil(player.absorptionTimer)}s</span>`; has = true; }
+  if (player.regenTimer > 0) { html += `<span style="color:#ff9ad0">REGEN ${Math.ceil(player.regenTimer)}s</span>`; has = true; }
   if (player.spawnProtection > 0) { html += `<span style="color:#7ff5e8">SHIELD ${Math.ceil(player.spawnProtection)}s</span>`; has = true; }
   const tu = teamUpgrades[PLAYER_TEAM.name];
   if (tu && tu.sharpness > 0) { html += `<span style="color:#c060ff">SHARP ${tu.sharpness}</span>`; has = true; }

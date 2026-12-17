@@ -2,6 +2,7 @@
    20. PLAYER UPDATE
    ========================================================================== */
 let netSendAccum = 0;
+let _sfxStepAccum = 0, _sfxWasOnGround = true;
 const NET_SEND_INTERVAL = 0.033;          // 30 Hz while moving: smooth without flooding a free broker
 const NET_IDLE_SEND_INTERVAL = 0.75;      // standing still: a keep-alive every 750 ms is enough
 const NET_KEYFRAME_INTERVAL = 1000;       // repeat the optional fields once a second so a lost packet self-heals
@@ -411,9 +412,21 @@ function updatePlayer(dt) {
   player.fallDistance = Math.max(0, maxFallY - player.pos.y);
   if (player.onGround) {
     const fallDist = maxFallY - player.pos.y;
+    if (!_sfxWasOnGround && fallDist > 0.8) SFX.land(fallDist);
     if (fallDist > 3 && !NET.inLobby && performance.now() > player.noFallDamageUntil) { const dmg = Math.floor(fallDist - 3); damagePlayer(dmg, null, true, null); }
     maxFallY = player.pos.y; player.fallDistance = 0;
   } else maxFallY = Math.max(maxFallY, player.pos.y);
+  _sfxWasOnGround = player.onGround;
+  /* Footsteps, voiced by the block underfoot and paced by distance walked. */
+  const stepSpeed = Math.hypot(player.vel.x, player.vel.z);
+  if (player.onGround && stepSpeed > 0.6) {
+    _sfxStepAccum += stepSpeed * dt;
+    if (_sfxStepAccum >= (wantSprint ? 2.8 : 2.2)) {
+      _sfxStepAccum = 0;
+      const below = getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - 0.12), Math.floor(player.pos.z));
+      SFX.footstep(blockSoundMaterial(BLOCKS[below]), wantSprint, wantSneak);
+    }
+  } else _sfxStepAccum = 0;
   if (player.pos.y < -12) {
     if (NET.inLobby) {
       player.pos.set(LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z);

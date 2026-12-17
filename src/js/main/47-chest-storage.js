@@ -123,6 +123,7 @@ function openChestAt(x, y, z, type) {
   chestTitleEl.textContent = type === 'ender' ? 'ENDER CHEST' : 'TEAM CHEST';
   if (type === 'normal') requestChest(x, y, z);
   chestEl.classList.add('open');
+  SFX.chestOpen();
   document.exitPointerLock();
   mining = false; player.eating = false; player.bowCharging = false;
   const mesh = chestMeshes.get(activeChest.key);
@@ -212,7 +213,7 @@ function showTooltip(index, kind) {
   } else if (def.kind === 'block') { html += `<div class="tt-stat">Type: <span>Block</span></div>`; }
   else if (def.kind === 'material') { html += `<div class="tt-stat">Type: <span>Material</span></div>`; }
   else if (def.kind === 'bow') { html += `<div class="tt-stat">Draw: <span>Hold RMB</span></div>`; const dmgBase = 5 + def.enchant.power * 4; html += `<div class="tt-stat">Damage: <span>${dmgBase} (full draw)</span></div>`; if (def.enchant.power > 0) html += `<div class="tt-ench">Enchantment: Power ${def.enchant.power}</div>`; if (def.enchant.punch > 0) html += `<div class="tt-ench">Enchantment: Punch ${def.enchant.punch}</div>`; }
-  else if (def.kind === 'consumable') { if (def.effect) { html += `<div class="tt-stat">Effect: <span>${cap(def.effect)}</span></div>`; html += `<div class="tt-stat">Duration: <span>${def.effectDuration}s</span></div>`; } if (def.heal) html += `<div class="tt-stat">Heals: <span>${def.heal} HP</span></div>`; html += `<div class="tt-stat">Hold <span>RMB</span> to use</div>`; }
+  else if (def.kind === 'consumable') { const fx = consumableEffects(def); if (fx) for (const name in fx) html += `<div class="tt-stat">Effect: <span>${cap(name)}</span> (${fx[name]}s)</div>`; if (def.heal) html += `<div class="tt-stat">Heals: <span>${def.heal} HP</span></div>`; html += `<div class="tt-stat">Hold <span>RMB</span> to use</div>`; }
   else if (def.kind === 'throwable') {
     if (def.throwType === 'fireball') { html += `<div class="tt-stat">AOE: <span>2.5 blocks</span></div><div class="tt-stat">Damage: <span>~4 (no armor)</span></div><div class="tt-stat">Effect: <span>Knockback</span></div>`; }
     else if (def.throwType === 'ender_pearl') { html += `<div class="tt-stat">Teleports you next to the hit point</div><div class="tt-stat">Self-Damage: <span>5 HP</span></div>`; }

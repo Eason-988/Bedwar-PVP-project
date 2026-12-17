@@ -8,6 +8,7 @@
    to zero, so attacking or mining produces a smooth looping cycle.
    --------------------------------------------------------------------------- */
 const SWING_DURATION = 0.28;                 // snappy 1.8-style sword swing
+const EAT_CHEW_RATE = 13;                    // radians of chew per second of eating
 let swingT = 1;                              // 0..1 normalized progress
 let swinging = false;
 let swingQueued = false;
@@ -78,7 +79,10 @@ function skinFromImage(img) {
   else cx.drawImage(img, 0, 0, w, h, 0, 0, 64, 64);
   const slim = detectSlimSkin(cv);
   const tex = new THREE.CanvasTexture(cv);
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  /* Keep the pixel-art crisp up close, but let mipmaps average the texels at
+     distance: with plain NearestFilter the layered skin collapses into flat
+     colour as soon as the model is smaller than the texture on screen. */
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace;
   return { tex, dataURL: cv.toDataURL('image/png'), slim };
 }
 function openSkinPicker() { if (document.pointerLockElement) document.exitPointerLock(); if (!skinInputEl) return; skinInputEl.value = ''; skinInputEl.click(); }
@@ -111,7 +115,26 @@ function updateArm(dt) {
   swordBlockLerp += (blockTarget - swordBlockLerp) * Math.min(1, dt * 18);
   const bobX = viewBobX * 0.65;
   const bobY = viewBobY * 0.9;
-  if (player.eating && camMode === 0) { const t = performance.now() * 0.018; const bite = (Math.sin(t) * 0.5 + 0.5) * 0.12; armGroup.position.set(ARM_BASE_POS.x - 0.18 + bobX, ARM_BASE_POS.y + 0.05 + bite + bobY, ARM_BASE_POS.z + 0.14); armGroup.rotation.set(-0.85, -0.15, 0.35); return; }
+  /* The off-hand overlay is only animated while eating from that hand; reset
+     it first so the eating pose never sticks after the bite finishes. */
+  offhandGroup.position.copy(OFFHAND_REST_POS);
+  offhandGroup.rotation.copy(OFFHAND_REST_ROT);
+  if (player.eating && camMode === 0) {
+    /* Chew cycle driven by actual eat progress (not wall-clock): the item is
+       pulled to the mouth and nibbled, then the hand eases back out. */
+    const chew = Math.sin(player.eatProgress * EAT_CHEW_RATE) * 0.5 + 0.5;
+    const bite = chew * chew;
+    if (player.eatingHand === 'off') {
+      armGroup.position.copy(ARM_BASE_POS);
+      armGroup.rotation.copy(ARM_BASE_ROT);
+      offhandGroup.position.set(-0.15 + bobX, -0.20 + bite * 0.10 + bobY, -0.36 + bite * 0.06);
+      offhandGroup.rotation.set(-0.55 - bite * 0.26, 0.30, -0.12);
+    } else {
+      armGroup.position.set(ARM_BASE_POS.x - 0.16 + bobX, ARM_BASE_POS.y + 0.07 + bite * 0.09 + bobY, ARM_BASE_POS.z + 0.16 - bite * 0.04);
+      armGroup.rotation.set(-0.92 - bite * 0.18, -0.20, 0.38);
+    }
+    return;
+  }
   if (player.bowCharging && camMode === 0) {
     /* Pull the bow backward and inward as the charge builds. */
     const c = clamp(player.bowCharge, 0, 1);
@@ -325,7 +348,16 @@ function animateModel(model, dt, e, isPlayer) {
     armL.rotation.z = 0; armR.rotation.z = 0;
   }
   if (isPlayer) {
-    if (player.eating) { armR.rotation.x = -1.1 + Math.sin(performance.now() * 0.02) * 0.15; armR.rotation.z = -0.3; }
+    if (player.eating) {
+      /* Same chew phase as the first-person arm, applied to the hand that is
+         actually eating; the head dips toward the food on every bite. */
+      const chew = Math.sin(player.eatProgress * EAT_CHEW_RATE) * 0.5 + 0.5;
+      const eatingArm = player.eatingHand === 'off' ? armL : armR;
+      const side = player.eatingHand === 'off' ? 1 : -1;
+      eatingArm.rotation.x = -1.15 - chew * 0.22;
+      eatingArm.rotation.z = side * 0.32;
+      headGrp.rotation.x += 0.10 + chew * 0.08;
+    }
     else if (player.bowCharging) { armR.rotation.x = -0.3; armR.rotation.z = -0.4; armL.rotation.x = -0.3; armL.rotation.z = 0.4; }
     else if (swinging || (mining && mineTarget)) { const ms = swingCurve(swingT); armR.rotation.x = -0.2 + ms * 1.15; armR.rotation.z = -ms * 0.14; armL.rotation.x = -0.15; armL.rotation.z = 0; }
   } else {

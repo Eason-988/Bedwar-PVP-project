@@ -19,7 +19,10 @@ function getSkinEntry(skinUrl, slimHint) {
   if (cached) { if (slimHint !== undefined && !!slimHint !== cached.slim) cached.slim = !!slimHint; return cached; }
   try {
     const tex = new THREE.TextureLoader().load(skinUrl);
-    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+    /* Same filtering as the local skin: nearest magnification for crisp
+       pixels, mipmapped minification so remote players do not go flat at
+       distance. */
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace;
     const entry = { tex, slim: !!slimHint }; SKIN_CACHE.set(skinUrl, entry); return entry;
   } catch (e) { return { tex: null, slim: false }; }
 }

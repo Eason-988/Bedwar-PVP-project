@@ -24,7 +24,7 @@ class Arrow {
       const nx = this.pos.x + this.vel.x * sdt;
       const ny = this.pos.y + this.vel.y * sdt;
       const nz = this.pos.z + this.vel.z * sdt;
-      if (getBlock(Math.floor(nx), Math.floor(ny), Math.floor(nz))) { this.stuck = true; this.vel.set(0, 0, 0); this.pos.set(nx, ny, nz); this.mesh.position.copy(this.pos); return; }
+      if (getBlock(Math.floor(nx), Math.floor(ny), Math.floor(nz))) { this.stuck = true; this.vel.set(0, 0, 0); this.pos.set(nx, ny, nz); this.mesh.position.copy(this.pos); if (player.pos.distanceTo(this.pos) < 24) SFX.arrowHit(); return; }
       this.pos.set(nx, ny, nz);
       if (this.ownerIsPlayer) {
         for (const rp of remotePlayers) {
@@ -231,7 +231,7 @@ class Throwable {
       }
     }
     spawnImpactParticles(this.pos.x, this.pos.y, this.pos.z, false);
-    SFX.arrowDing();
+    SFX.snowballHit();
     this.remove();
   }
   doImpact() {
@@ -255,6 +255,7 @@ class Throwable {
       /* Shared helper applies the configured Java self-damage last, so a lethal
          pearl still leaves the death/respawn state untouched. */
       applyEnderPearlLanding(player, { skipMomentum: true });
+      SFX.pearlLand();
       netSend({ t: 'tp', id: NET.myId, x: player.pos.x, y: player.pos.y, z: player.pos.z });
     }
   }
@@ -272,14 +273,16 @@ function throwHeldItem(hand) {
   throwables.push(t);
   consumeHandItem(hand, 1);
   startSwing();
+  SFX.throwItem(def.throwType);
 }
-/* The eating loop only applies `heal` and `effect`; these one-frame marker
-   effects are turned into the real player state here (Golden Apple / Magic
+/* The eating loop only applies `heal` and the effect markers; these one-frame
+   markers are turned into the real player state here (Golden Apple / Magic
    Milk, see 05a-extra-items.js). */
 function tickConsumableMarkers() {
   const fx = player.effects;
   if (fx.absorption) { player.absorption = Math.max(player.absorption, 4); player.absorptionTimer = Math.max(player.absorptionTimer, fx.absorption); fx.absorption = 0; updateHealthBar(); }
-  if (fx.milk) { fx.speed = 0; fx.jump = 0; fx.invis = 0; fx.milk = 0; showMessage('Potion effects cleared', '#c060ff'); }
+  if (fx.regen) { player.regenTimer = Math.max(player.regenTimer, fx.regen); player.regenTick = 0; fx.regen = 0; }
+  if (fx.milk) { fx.speed = 0; fx.jump = 0; fx.invis = 0; fx.regen = 0; player.regenTimer = 0; fx.milk = 0; showMessage('Potion effects cleared', '#c060ff'); }
 }
 function updateThrowables(dt) { tickConsumableMarkers(); for (let i = throwables.length - 1; i >= 0; i--) { throwables[i].update(dt); if (throwables[i].removed) throwables.splice(i, 1); } }
 

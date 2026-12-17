@@ -81,32 +81,50 @@ function breakBlock(hit) {
   setBlock(hit.x, hit.y, hit.z, 0); markDirty(hit.x, hit.y, hit.z);
   broadcastBlock(hit.x, hit.y, hit.z, 0);
   if (def) dropItemLocal('b' + id, 1, hit.x + 0.5, hit.y + 0.4, hit.z + 0.5, null, 0.6);
-  SFX.breakBlock();
+  SFX.breakBlock(blockSoundMaterial(def));
   resetSwingCooldown();
+}
+/* One consumable can carry several effects (golden apple: absorption + regen).
+   Older items still declare a single `effect` / `effectDuration` pair. */
+function consumableEffects(def) {
+  if (def.effects) return def.effects;
+  if (def.effect) return { [def.effect]: def.effectDuration || 30 };
+  return null;
 }
 function tryStartEating(hand) {
   if (matchStarting || invOpen || shopOpen || upgradeOpen || chestOpen || player.eliminated || player.respawnCooldown > 0 || player.spectator) return false;
   if (!isPlayLocked()) return false;
   const stack = handStack(hand); const def = stack ? ITEMS[stack.id] : null;
   if (!def || def.kind !== 'consumable') return false;
-  if (!def.effect && player.health >= player.maxHealth) return false;
+  /* Foods with an effect (golden apple) can be eaten even at full health. */
+  if (!consumableEffects(def) && player.health >= player.maxHealth) return false;
   player.eating = true; player.eatProgress = 0; player.eatingHand = hand || 'main';
   return true;
 }
 function updateEating(dt) {
-  if (!player.eating) { player.eatProgress = 0; return; }
+  if (!player.eating) { player.eatProgress = 0; player.eatSoundAccum = 0; return; }
   const stack = handStack(player.eatingHand); const def = stack ? ITEMS[stack.id] : null;
   if (!def || def.kind !== 'consumable') { player.eating = false; return; }
   player.eatProgress += dt;
-  if (Math.random() < dt * 12) { const eye = getEyePos(); const dir = getLookDir(); spawnEatParticle(eye.x + dir.x * 0.5, eye.y - 0.15, eye.z + dir.z * 0.5); }
-  const dur = def.effect ? 1.0 : 1.6;
+  /* Chewing feedback: crumbs at the mouth and a soft bite every 0.3 s. */
+  player.eatSoundAccum = (player.eatSoundAccum || 0) + dt;
+  if (player.eatSoundAccum >= 0.3) { player.eatSoundAccum -= 0.3; SFX.eat(); }
+  if (Math.random() < dt * 12) { const eye = getEyePos(); const dir = getLookDir(); spawnEatParticle(eye.x + dir.x * 0.42, eye.y - 0.2, eye.z + dir.z * 0.42); }
+  /* Vanilla 1.6 s for food; older potion-style items keep their faster 1.0 s. */
+  const dur = def.eatTime || (def.effect ? 1.0 : 1.6);
   if (player.eatProgress >= dur) {
-    consumeHandItem(player.eatingHand, 1);
-    /* An item can heal AND grant an effect (golden apple: +4 HP and
-       absorption), so both are applied instead of treating them as exclusive. */
-    if (def.heal) { player.health = Math.min(player.maxHealth, player.health + def.heal); if (!def.effect) showMessage('+' + def.heal + ' HP', '#ffcc44'); }
-    if (def.effect) { const duration = def.effectDuration || 30; player.effects[def.effect] = Math.max(player.effects[def.effect] || 0, duration); showMessage(def.name + ' activated!', '#c060ff'); }
-    updateHealthBar(); player.eating = false; player.eatProgress = 0;
+    const hand = player.eatingHand;
+    consumeHandItem(hand, 1);
+    /* An item can heal AND grant effects, so both are applied. */
+    if (def.heal) { player.health = Math.min(player.maxHealth, player.health + def.heal); if (!consumableEffects(def)) showMessage('+' + def.heal + ' HP', '#ffcc44'); }
+    const fx = consumableEffects(def);
+    if (fx) {
+      for (const name in fx) player.effects[name] = Math.max(player.effects[name] || 0, fx[name]);
+      showMessage(def.name + ' activated!', '#c060ff');
+    }
+    updateHealthBar(); player.eating = false; player.eatProgress = 0; player.eatSoundAccum = 0;
+    /* Holding the use button keeps eating the stack, like vanilla. */
+    if (rightMouseHeld) tryStartEating(hand);
   }
 }
 function tryInteract() {
@@ -164,7 +182,7 @@ function placeBlock(hit, hand) {
     else { setBlock(nx, ny, nz, blockId); markDirty(nx, ny, nz); broadcastBlock(nx, ny, nz, blockId); }
   }
   consumeHandItem(hand, 1);
-  SFX.place();
+  SFX.place(blockSoundMaterial(blockDef));
   startSwing();
   return true;
 }
@@ -220,7 +238,7 @@ function updateMining(dt) {
     } else breakBlock(block);
     mineProgress = 0; mineTarget = null; crackMesh.visible = false;
   }
-  else { crackMesh.position.set(block.x + 0.5, block.y + 0.5, block.z + 0.5); crackMesh.visible = true; setCrackStage(Math.floor(mineProgress * 10)); }
+  else { crackMesh.position.set(block.x + 0.5, block.y + 0.5, block.z + 0.5); crackMesh.visible = true; setCrackStage(Math.floor(mineProgress * 10)); SFX.mineTick(blockSoundMaterial(BLOCKS[block.id])); }
   if (mineNetTimer > 0.08) { mineNetTimer = 0; broadcastMineState(); }
 }
 

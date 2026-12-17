@@ -20,9 +20,14 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const SUN_DIR = new THREE.Vector3(0.42, 0.74, 0.30).normalize();
-const hemi = new THREE.HemisphereLight(0xbcd9f2, 0x6d5a3e, 0.46); scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xa8c2e0, 0.12));
-const sunLight = new THREE.DirectionalLight(0xfff1d0, 2.35);
+/* Outdoor rig, balanced like real daylight: the sun dominates, and everything
+   not facing it is lit by blue skylight (hemisphere sky) plus a warm dirt
+   bounce (hemisphere ground). The sun must stay several times stronger than
+   all the fill together, otherwise the shaded side looks like a second sun
+   and the shadows lose their depth. */
+const hemi = new THREE.HemisphereLight(0xa9c9ee, 0x655840, 0.34); scene.add(hemi);
+scene.add(new THREE.AmbientLight(0xa8c2e0, 0.05));
+const sunLight = new THREE.DirectionalLight(0xffedc9, 2.9);
 sunLight.position.copy(SUN_DIR).multiplyScalar(140);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(QUALITY.shadowMapSize, QUALITY.shadowMapSize);
@@ -33,8 +38,8 @@ sunLight.shadow.camera.top = SH; sunLight.shadow.camera.bottom = -SH;
 sunLight.shadow.bias = -0.00006; sunLight.shadow.normalBias = 0.022;
 sunLight.shadow.camera.updateProjectionMatrix();
 scene.add(sunLight); scene.add(sunLight.target);
-const fillLight = new THREE.DirectionalLight(0x9bbce8, 0.30); fillLight.position.set(-SUN_DIR.x * 90, 40, -SUN_DIR.z * 90); scene.add(fillLight);
-const bounceLight = new THREE.DirectionalLight(0xffd9a0, 0.16); bounceLight.position.set(SUN_DIR.x * 40, -30, SUN_DIR.z * 40); scene.add(bounceLight);
+const fillLight = new THREE.DirectionalLight(0x9bbce8, 0.12); fillLight.position.set(-SUN_DIR.x * 90, 40, -SUN_DIR.z * 90); scene.add(fillLight);
+const bounceLight = new THREE.DirectionalLight(0xffd9a0, 0.08); bounceLight.position.set(SUN_DIR.x * 40, -30, SUN_DIR.z * 40); scene.add(bounceLight);
 
 let renderScale = 0;
 function applyRenderScale(scale) {

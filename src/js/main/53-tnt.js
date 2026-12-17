@@ -9,6 +9,7 @@ function primeTNT(x, y, z, fuse, broadcast) {
   if (getBlock(x, y, z) === 24) { setBlock(x, y, z, 0); markDirty(x, y, z); }
   const mesh = makeTNTMesh(); mesh.position.set(x + 0.5, y + 0.5, z + 0.5); scene.add(mesh);
   primedTNTs.push({ x, y, z, mesh, fuse: fuse !== undefined ? fuse : TNT_FUSE, authority: NET.mode !== 'client' });
+  SFX.fuse();
   showMessage('TNT primed!', '#ff8844');
   if (broadcast) {
     netSend({ t: 'tnt', x, y, z, fuse: fuse !== undefined ? fuse : TNT_FUSE, _from: NET.myId });

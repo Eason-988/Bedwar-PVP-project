@@ -233,10 +233,13 @@ function updateTouchInteract(dt) {
     mining = true; tryManualAttack();
   }, () => { mining = false; });
   bindTouchBtn('tbPlace', () => {
-    if (NET.inLobby) { if (tryLobbyInteract()) return; handleRightClick(); return; }
-    if (matchStarting || !NET.started || player.respawnCooldown > 0) return;
-    if (player.spectator) { useSpectatorItem(); return; }
-    if (player.eliminated) return;
+    /* Mirrors a held right mouse button so eating can continue while the
+       button stays pressed (see updateEating). */
+    rightMouseHeld = true;
+    if (NET.inLobby) { if (tryLobbyInteract()) { rightMouseHeld = false; return; } handleRightClick(); return; }
+    if (matchStarting || !NET.started || player.respawnCooldown > 0) { rightMouseHeld = false; return; }
+    if (player.spectator) { useSpectatorItem(); rightMouseHeld = false; return; }
+    if (player.eliminated) { rightMouseHeld = false; return; }
     handleRightClick();
   }, () => {
     rightMouseHeld = false;
