@@ -11,7 +11,8 @@ const T = { grass_top: 0, dirt: 1, grass_side: 2, stone: 3, cobble: 4, sand: 5, 
   chest_top: 123, chest_side: 124, chest_front: 125, ender_chest_top: 126, ender_chest_side: 127, ender_chest_front: 128,
   dark_oak_log_top: 129, dark_oak_log_side: 130, compass: 140, spectatorExit: 141, barrier: 142,
   prismarine: 143, quartz: 144, bricks: 145, glowstone: 146,
-  golden_apple: 150, magic_milk: 151, bridge_egg: 152, snowball: 153, team_heal_pool: 154, team_iron_forge: 155 };
+  golden_apple: 150, magic_milk: 151, bridge_egg: 152, snowball: 153, team_heal_pool: 154, team_iron_forge: 155,
+  lapis: 156, purpur: 157, sea_lantern: 158, redstone_lamp: 159, bookshelf: 160, amethyst: 161 };
 const ITEM_START = 32;
 const PAL = { grass: ['#5d9c3f', '#579437', '#66a847', '#4f8c30'], dirt: ['#866043', '#7d5a3e', '#8f6a4b', '#78553a'], stone: ['#7f7f7f', '#787878', '#888888', '#727272'], sand: ['#dbd3a0', '#d5cc96', '#e2daa8', '#cfc78e'], end: ['#dbde9e', '#d0d394', '#e5e8a8', '#c8cb8c'], leaf: ['#3d6b28', '#345c22', '#457a2e', '#2c4f1c'], obsid: ['#1a1024', '#221535', '#150c1e', '#2a1a40'], ironb: ['#d8d8d8', '#c8c8c8', '#e8e8e8', '#bcbcbc'], log: ['#7a5a34', '#6b4f2c', '#856540', '#5e4527'], plank: ['#b08a52', '#a67f4a', '#bb945b', '#9c7743'] };
 paintTile(T.grass_top, () => noiseTile(PAL.grass, 1)); paintTile(T.dirt, () => noiseTile(PAL.dirt, 2));
@@ -22,8 +23,44 @@ paintTile(T.sand, () => noiseTile(PAL.sand, 8));
 paintTile(T.log_side, () => { noiseTile(PAL.log, 14); const rnd = mulberry32(15); for (let x = 0; x < 16; x++) { if (rnd() < 0.28) { actx.fillStyle = '#5e4527'; actx.fillRect(x, 0, 1, 16); } } actx.fillStyle = '#4a361d'; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 15, 16, 1); });
 paintTile(T.log_top, () => { actx.fillStyle = '#a9865a'; actx.fillRect(0, 0, 16, 16); const shades = ['#96764e', '#8a6c46', '#b08f61']; for (let r = 0; r < 7; r++) { actx.fillStyle = shades[r % 3]; const s = r * 1.1; actx.fillRect(Math.round(s), Math.round(s), Math.round(16 - 2 * s), 1); actx.fillRect(Math.round(s), Math.round(s), 1, Math.round(16 - 2 * s)); actx.fillRect(Math.round(16 - s - 1), Math.round(s), 1, Math.round(16 - 2 * s)); actx.fillRect(Math.round(s), Math.round(16 - s - 1), Math.round(16 - 2 * s), 1); } });
 paintTile(T.planks, () => { noiseTile(PAL.plank, 20); actx.fillStyle = '#7d5f36'; for (let y = 3; y < 16; y += 4) actx.fillRect(0, y, 16, 1); actx.fillRect(5, 0, 1, 4); actx.fillRect(11, 4, 1, 4); actx.fillRect(3, 8, 1, 4); actx.fillRect(12, 12, 1, 4); });
-paintTile(T.leaves, () => { noiseTile(PAL.leaf, 30); const rnd = mulberry32(31); for (let i = 0; i < 40; i++) { actx.fillStyle = rnd() < 0.5 ? '#23400f' : '#4c8534'; actx.fillRect((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1); } });
-function woolTile(idx, base, dark, light, seed) { paintTile(idx, () => { const rnd = mulberry32(seed); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = rnd(); actx.fillStyle = r < 0.18 ? dark : r < 0.36 ? light : base; actx.fillRect(x, y, 1, 1); } }); }
+/* Leaves: a dark canopy base, then many individual leaf strokes with a lit
+   tip and a shaded underside. Drawing wraps at the tile edge so it tiles. */
+function leafTile(idx, cols, seed) {
+  paintTile(idx, () => {
+    const rnd = mulberry32(seed);
+    const base = cols[0], dark = cols[1], mids = cols.slice(2, -1), hi = cols[cols.length - 1];
+    const px = (x, y, c) => { actx.fillStyle = c; actx.fillRect((x + 16) % 16, (y + 16) % 16, 1, 1); };
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { actx.fillStyle = rnd() < 0.35 ? dark : base; actx.fillRect(x, y, 1, 1); }
+    for (let i = 0; i < 46; i++) {
+      const x0 = (rnd() * 16) | 0, y0 = (rnd() * 16) | 0;
+      const ang = rnd() * Math.PI * 2, len = 2 + ((rnd() * 3) | 0);
+      const mid = mids[(rnd() * mids.length) | 0];
+      for (let j = 0; j < len; j++) {
+        const x = Math.round(x0 + Math.cos(ang) * j), y = Math.round(y0 + Math.sin(ang) * j);
+        px(x, y, mid);
+        if (j === len - 1) px(x, y, hi);
+        if (rnd() < 0.35) px(x + 1, y + 1, dark);
+      }
+    }
+    for (let i = 0; i < 14; i++) px((rnd() * 16) | 0, (rnd() * 16) | 0, hi);
+  });
+}
+leafTile(T.leaves, ['#2f5a1e', '#1d3a10', '#3d6b28', '#345c22', '#457a2e', '#4f8a34'], 30);
+/* Wool: a 2x2 basket weave (threads crossing over and under) with a lit top
+   edge, fuzzy per-pixel noise and a few stray fibres, so it reads as fabric. */
+function woolTile(idx, base, dark, light, seed) {
+  paintTile(idx, () => {
+    const rnd = mulberry32(seed);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const over = (((x >> 1) + (y >> 1)) & 1) === 0;
+      let c = over ? ((y & 1) === 0 ? light : base) : ((x & 1) === 0 ? light : base);
+      const r = rnd();
+      if (r < 0.10) c = dark; else if (r > 0.93) c = light;
+      actx.fillStyle = c; actx.fillRect(x, y, 1, 1);
+    }
+    for (let i = 0; i < 8; i++) { actx.fillStyle = rnd() < 0.5 ? light : dark; actx.fillRect((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1); }
+  });
+}
 woolTile(T.wool_red, '#b02e26', '#8e211a', '#c9483f', 40); woolTile(T.wool_blue, '#3c44aa', '#2c3288', '#5460c9', 41); woolTile(T.wool_green, '#5e7c16', '#465e0f', '#7c9c28', 42); woolTile(T.wool_yellow, '#fed83d', '#d4b02a', '#ffe873', 43); woolTile(T.wool_white, '#e6e6e6', '#c4c4c4', '#ffffff', 44);
 function bedTop(idx, base, dark, seed) { paintTile(idx, () => { const rnd = mulberry32(seed); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { actx.fillStyle = rnd() < 0.25 ? dark : base; actx.fillRect(x, y, 1, 1); } actx.fillStyle = '#f2f2f2'; actx.fillRect(1, 1, 14, 5); actx.fillStyle = '#d0d0d0'; actx.fillRect(1, 5, 14, 1); actx.fillStyle = dark; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 0, 1, 16); actx.fillRect(15, 0, 1, 16); actx.fillRect(0, 15, 16, 1); }); }
 function bedSide(idx, base, dark, seed) { paintTile(idx, () => { const rnd = mulberry32(seed); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { actx.fillStyle = rnd() < 0.25 ? dark : base; actx.fillRect(x, y, 1, 1); } actx.fillStyle = '#f2f2f2'; actx.fillRect(0, 0, 16, 4); actx.fillStyle = '#d0d0d0'; actx.fillRect(0, 3, 16, 1); actx.fillStyle = '#8b6a3f'; actx.fillRect(0, 12, 16, 4); actx.fillStyle = '#6b4f2c'; actx.fillRect(0, 15, 16, 1); actx.fillRect(0, 12, 1, 4); actx.fillRect(15, 12, 1, 4); }); }
@@ -62,7 +99,7 @@ paintTile(T.snow, () => noiseTile(['#f4f8fc', '#eef2f8', '#ffffff', '#e6eaf0'], 
 paintTile(T.packed_ice, () => { noiseTile(['#8cc0dc', '#7cb4d4', '#9cccec', '#6ca4c8'], 505); actx.fillStyle = 'rgba(255,255,255,0.4)'; actx.fillRect(3, 2, 4, 1); actx.fillRect(10, 9, 4, 1); });
 paintTile(T.jungle_log_side, () => { noiseTile(['#6a5030', '#5a4428', '#7a6040', '#4a3820'], 506); const rnd = mulberry32(507); for (let x = 0; x < 16; x++) if (rnd() < 0.24) { actx.fillStyle = '#3a2818'; actx.fillRect(x, 0, 1, 16); } });
 paintTile(T.jungle_log_top, () => { actx.fillStyle = '#8a7048'; actx.fillRect(0, 0, 16, 16); const shades = ['#7a6038', '#6a5028', '#9a8058']; for (let r = 0; r < 7; r++) { actx.fillStyle = shades[r % 3]; const s = r * 1.1; actx.fillRect(Math.round(s), Math.round(s), Math.round(16 - 2 * s), 1); actx.fillRect(Math.round(s), Math.round(s), 1, Math.round(16 - 2 * s)); actx.fillRect(Math.round(16 - s - 1), Math.round(s), 1, Math.round(16 - 2 * s)); actx.fillRect(Math.round(s), Math.round(16 - s - 1), Math.round(16 - 2 * s), 1); } });
-paintTile(T.jungle_leaves, () => { noiseTile(['#2a5a20', '#204a18', '#3a7028', '#1a4014'], 508); const rnd = mulberry32(509); for (let i = 0; i < 60; i++) { actx.fillStyle = rnd() < 0.5 ? '#153810' : '#4a8838'; actx.fillRect((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1); } });
+leafTile(T.jungle_leaves, ['#1e4a16', '#10300c', '#2a5a20', '#204a18', '#3a7028', '#468432'], 508);
 paintTile(T.stone_bricks, () => { actx.fillStyle = '#7a7a7a'; actx.fillRect(0, 0, 16, 16); actx.fillStyle = '#5a5a5a'; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 8, 16, 1); actx.fillRect(0, 0, 1, 8); actx.fillRect(8, 0, 1, 8); actx.fillRect(4, 8, 1, 8); actx.fillRect(12, 8, 1, 8); actx.fillStyle = '#8a8a8a'; actx.fillRect(1, 1, 7, 1); actx.fillRect(1, 1, 1, 7); actx.fillRect(9, 1, 6, 1); actx.fillRect(14, 1, 1, 7); actx.fillRect(5, 9, 7, 1); const rnd = mulberry32(510); for (let i = 0; i < 30; i++) { actx.fillStyle = rnd() < 0.5 ? '#6a6a6a' : '#888888'; actx.fillRect((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1); } });
 paintTile(T.mossy_cobble, () => { actx.fillStyle = '#6b6b6b'; actx.fillRect(0, 0, 16, 16); const rnd = mulberry32(511); for (let i = 0; i < 16; i++) { const x = (rnd() * 13) | 0, y = (rnd() * 13) | 0; const w = 2 + ((rnd() * 4) | 0), h = 2 + ((rnd() * 4) | 0); actx.fillStyle = ['#8a8a8a', '#7d7d7d', '#949494', '#767676'][(rnd() * 4) | 0]; actx.fillRect(x, y, w, h); actx.fillStyle = '#5f5f5f'; actx.fillRect(x, y + h, w, 1); actx.fillRect(x + w, y, 1, h); } const rnd2 = mulberry32(512); for (let i = 0; i < 45; i++) { actx.fillStyle = rnd2() < 0.5 ? '#3a6028' : '#4a7838'; actx.fillRect((rnd2() * 16) | 0, (rnd2() * 16) | 0, 1, 1); } });
 paintTile(T.marble, () => { noiseTile(['#e8e8e8', '#e0e0e0', '#f0f0f0', '#d8d8d8'], 513); const rnd = mulberry32(514); for (let i = 0; i < 12; i++) { const x = (rnd() * 16) | 0, y = (rnd() * 16) | 0, len = 3 + ((rnd() * 5) | 0), ang = rnd() * Math.PI * 2; let cx = x, cy = y; for (let j = 0; j < len; j++) { actx.fillStyle = '#a8a8a8'; actx.fillRect(Math.round(cx), Math.round(cy), 1, 1); cx += Math.cos(ang); cy += Math.sin(ang); } } });
@@ -102,6 +139,77 @@ paintTile(T.glowstone, () => {
     const r = rnd();
     actx.fillStyle = r < 0.18 ? '#fff6c8' : r < 0.45 ? '#ffd978' : r < 0.72 ? '#e8b85a' : '#c89438';
     actx.fillRect(x, y, 1, 1);
+  }
+});
+
+/* --- LOUNGE DECOR BLOCKS --- */
+paintTile(T.lapis, () => {
+  noiseTile(['#1e3a8a', '#1a3278', '#24458f', '#152a66'], 549);
+  const rnd = mulberry32(550);
+  for (let i = 0; i < 24; i++) { actx.fillStyle = rnd() < 0.6 ? '#3a5ab0' : '#0f1f4a'; actx.fillRect((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1); }
+  actx.fillStyle = '#c8b060';
+  for (let i = 0; i < 4; i++) actx.fillRect((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1);
+});
+paintTile(T.purpur, () => {
+  noiseTile(['#a678a8', '#9a6c9c', '#b284b4', '#8a5e8c'], 551);
+  const rnd = mulberry32(552);
+  for (let i = 0; i < 20; i++) { actx.fillStyle = rnd() < 0.5 ? '#7a4e7c' : '#c092c0'; actx.fillRect((rnd() * 15) | 0, (rnd() * 16) | 0, 2, 1); }
+  actx.fillStyle = '#6a4068'; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 15, 16, 1); actx.fillRect(0, 0, 1, 16); actx.fillRect(15, 0, 1, 16);
+});
+paintTile(T.sea_lantern, () => {
+  const rnd = mulberry32(553);
+  actx.fillStyle = '#1a5a58'; actx.fillRect(0, 0, 16, 16);
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    const bright = rnd() < 0.5;
+    actx.fillStyle = bright ? '#b8f4ec' : '#8adfd4';
+    actx.fillRect(cx * 4 + 1, cy * 4 + 1, 3, 3);
+    actx.fillStyle = bright ? '#e8fffa' : '#c8f8f0';
+    actx.fillRect(cx * 4 + 1, cy * 4 + 1, 2, 2);
+    actx.fillStyle = '#f8ffff'; actx.fillRect(cx * 4 + 2, cy * 4 + 2, 1, 1);
+  }
+});
+paintTile(T.redstone_lamp, () => {
+  const rnd = mulberry32(554);
+  actx.fillStyle = '#2e1c10'; actx.fillRect(0, 0, 16, 16);
+  for (let cy = 0; cy < 3; cy++) for (let cx = 0; cx < 3; cx++) {
+    const x0 = 2 + cx * 4, y0 = 2 + cy * 4;
+    actx.fillStyle = '#8a3a10'; actx.fillRect(x0, y0, 4, 4);
+    actx.fillStyle = rnd() < 0.5 ? '#ffd060' : '#ffb030'; actx.fillRect(x0 + 1, y0 + 1, 2, 2);
+    actx.fillStyle = '#fff0b0'; actx.fillRect(x0 + 1, y0 + 1, 1, 1);
+  }
+  actx.fillStyle = '#1a0e06'; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 15, 16, 1); actx.fillRect(0, 0, 1, 16); actx.fillRect(15, 0, 1, 16);
+});
+/* Bookshelf side: a wooden case with two shelf rows of worn, varied books.
+   The top and bottom faces use the planks tile, so a bookshelf reads as a
+   solid block from above and as a bookcase from the side. */
+paintTile(T.bookshelf, () => {
+  noiseTile(['#b08a52', '#a67f4a', '#bb945b', '#9c7743'], 555);
+  actx.fillStyle = '#6b4c28'; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 7, 16, 1); actx.fillRect(0, 8, 16, 1); actx.fillRect(0, 15, 16, 1);
+  actx.fillStyle = '#7d5f36'; actx.fillRect(0, 0, 1, 16); actx.fillRect(15, 0, 1, 16);
+  const books = ['#b02e26', '#3c44aa', '#5e7c16', '#fed83d', '#8a3aa8', '#2a9a8a', '#c86820', '#d8d8d8'];
+  const rnd = mulberry32(556);
+  for (const y1 of [6, 14]) {
+    let x = 1;
+    while (x < 15) {
+      const w = 1 + ((rnd() * 2) | 0);
+      const h = 4 + ((rnd() * 2) | 0);
+      if (x + w > 15) break;
+      actx.fillStyle = books[(rnd() * books.length) | 0]; actx.fillRect(x, y1 - h + 1, w, h);
+      actx.fillStyle = 'rgba(0,0,0,0.35)'; actx.fillRect(x, y1 - h + 1, w, 1);
+      actx.fillStyle = 'rgba(255,255,255,0.25)'; actx.fillRect(x, y1 - h + 2, 1, h - 1);
+      x += w;
+    }
+  }
+});
+paintTile(T.amethyst, () => {
+  noiseTile(['#6a3a9a', '#5a2e86', '#7a46ac', '#4a2470'], 557);
+  const rnd = mulberry32(558);
+  const cols = ['#9a6ac8', '#b48ae0', '#c8a8f0', '#7a4ea8'];
+  for (let i = 0; i < 12; i++) {
+    const x = (rnd() * 14) | 0, y = (rnd() * 14) | 0, w = 2 + ((rnd() * 3) | 0), h = 2 + ((rnd() * 3) | 0);
+    actx.fillStyle = cols[(rnd() * cols.length) | 0];
+    actx.fillRect(x, y, w, 1); actx.fillRect(x, y, 1, h);
+    actx.fillStyle = '#e8d8ff'; actx.fillRect(x, y, 1, 1);
   }
 });
 
@@ -319,4 +427,9 @@ const atlasTex = new THREE.CanvasTexture(acv); atlasTex.magFilter = THREE.Neares
 const atlasURL = acv.toDataURL();
 function tileUV(t) { const col = t % TPR, row = Math.floor(t / TPR); const e = 0.5 / ATLAS; return [col / TPR + e, 1 - (row + 1) / TPR + e, (col + 1) / TPR - e, 1 - row / TPR - e]; }
 function applyBlockFaceUVs(geo, def) { const uvAttr = geo.attributes.uv; const t = def.tiles; const faceTiles = [t[2], t[2], t[0], t[1], t[2], t[2]]; const e = 0.5 / ATLAS; for (let f = 0; f < 6; f++) { const tile = faceTiles[f]; const col = tile % TPR, row = Math.floor(tile / TPR); const u0 = col / TPR + e, u1 = (col + 1) / TPR - e; const v0 = 1 - (row + 1) / TPR + e, v1 = 1 - row / TPR - e; const corners = [[u0, v1], [u1, v1], [u0, v0], [u1, v0]]; for (let i = 0; i < 4; i++) uvAttr.setXY(f * 4 + i, corners[i][0], corners[i][1]); } uvAttr.needsUpdate = true; }
+/* PlaneGeometry corners are top-left, top-right, bottom-left, bottom-right.
+   Map the tile the same way up as the UI icons (row 0 at the top of the
+   atlas): the top of the tile goes on the top corners. Getting this wrong
+   draws held food, potions and dropped items upside down. */
+function applyTilePlaneUVs(geo, tile) { const uvAttr = geo.attributes.uv; const col = tile % TPR, row = Math.floor(tile / TPR); const u0 = col / TPR, u1 = (col + 1) / TPR; const vTop = 1 - row / TPR, vBot = 1 - (row + 1) / TPR; uvAttr.setXY(0, u0, vTop); uvAttr.setXY(1, u1, vTop); uvAttr.setXY(2, u0, vBot); uvAttr.setXY(3, u1, vBot); uvAttr.needsUpdate = true; }
 

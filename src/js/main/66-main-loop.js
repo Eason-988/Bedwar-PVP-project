@@ -44,6 +44,7 @@ function stepWorld(dt, now) {
   updateCritParticles(dt); updateImpactParticles(dt); updateEatParticles(dt); updateTrailParticles(dt);
   updateGlintParticles(dt); updateEnchantedGlint(dt); updateTNT(dt);
   updateChestAnimations(dt);
+  updateBlockLights(dt);
   updateEffectDisplay(dt); updateGlints();
   updateRemoteMine();
   skyTime += dt; skyUniforms.uTime.value = skyTime; skyMesh.position.copy(camera.position);

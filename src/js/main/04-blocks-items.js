@@ -57,7 +57,21 @@ BLOCKS[48] = { name: 'Prismarine Bricks', tiles: [T.prismarine, T.prismarine, T.
 BLOCKS[49] = { name: 'Quartz Block', tiles: [T.quartz, T.quartz, T.quartz], hard: 0.8, tool: 'pickaxe', need: true, blastRes: 4 };
 BLOCKS[50] = { name: 'Bricks', tiles: [T.bricks, T.bricks, T.bricks], hard: 2.0, tool: 'pickaxe', need: true, blastRes: 6 };
 BLOCKS[51] = { name: 'Glowstone', tiles: [T.glowstone, T.glowstone, T.glowstone], hard: 0.3, blastRes: 0.3 };
-const SPEC_BY_BLOCK = { 17: 0.34, 18: 0.92, 20: 0.95, 22: 0.86, 23: 0.86, 21: 0.45, 29: 0.50, 28: 0.30, 43: 0.30, 40: 0.18, 38: 0.30, 34: 0.40, 48: 0.50, 49: 0.22, 51: 0.10 };
+/* Lounge / decoration blocks. */
+BLOCKS[52] = { name: 'Lapis Block', tiles: [T.lapis, T.lapis, T.lapis], hard: 3.0, tool: 'pickaxe', need: true, blastRes: 6 };
+BLOCKS[53] = { name: 'Purpur Block', tiles: [T.purpur, T.purpur, T.purpur], hard: 1.5, tool: 'pickaxe', need: true, blastRes: 6 };
+BLOCKS[54] = { name: 'Sea Lantern', tiles: [T.sea_lantern, T.sea_lantern, T.sea_lantern], hard: 0.4, blastRes: 0.4 };
+BLOCKS[55] = { name: 'Redstone Lamp', tiles: [T.redstone_lamp, T.redstone_lamp, T.redstone_lamp], hard: 0.4, blastRes: 0.4 };
+BLOCKS[56] = { name: 'Bookshelf', tiles: [T.planks, T.planks, T.bookshelf], hard: 1.5, tool: 'axe', blastRes: 1.5 };
+BLOCKS[57] = { name: 'Amethyst Block', tiles: [T.amethyst, T.amethyst, T.amethyst], hard: 1.5, tool: 'pickaxe', need: true, blastRes: 6 };
+/* Light-emitting blocks. `glow` is the self-lit strength used by the chunk
+   shader, `power` / `range` drive the pooled point lights (see 08). */
+const BLOCK_LIGHT = {
+  51: { color: 0xffd27a, glow: 1.0, power: 7, range: 13 },   // Glowstone
+  54: { color: 0x9ff2e8, glow: 0.85, power: 6, range: 12 },  // Sea Lantern
+  55: { color: 0xffb060, glow: 0.9, power: 5.5, range: 11 }  // Redstone Lamp
+};
+const SPEC_BY_BLOCK = { 17: 0.34, 18: 0.92, 20: 0.95, 22: 0.86, 23: 0.86, 21: 0.45, 29: 0.50, 28: 0.30, 43: 0.30, 40: 0.18, 38: 0.30, 34: 0.40, 48: 0.50, 49: 0.22, 51: 0.10, 52: 0.45, 53: 0.18, 54: 0.20, 55: 0.25, 57: 0.55 };
 const TOOL_SPEED = { wood: 2, copper: 3, stone: 4, iron: 6, diamond: 8, netherite: 9, gold: 12 };
 const TOOL_STATS = { sword: { wood: { dmg: 4, speed: 1.6 }, copper: { dmg: 5, speed: 1.6 }, stone: { dmg: 5, speed: 1.6 }, iron: { dmg: 6, speed: 1.6 }, diamond: { dmg: 7, speed: 1.6 }, netherite: { dmg: 8, speed: 1.6 } }, axe: { wood: { dmg: 7, speed: 0.8 }, copper: { dmg: 8, speed: 0.8 }, stone: { dmg: 9, speed: 0.8 }, iron: { dmg: 9, speed: 0.9 }, diamond: { dmg: 9, speed: 1.0 }, netherite: { dmg: 10, speed: 1.0 } }, pickaxe: { wood: { dmg: 2, speed: 1.2 }, copper: { dmg: 2, speed: 1.2 }, stone: { dmg: 3, speed: 1.2 }, iron: { dmg: 4, speed: 1.2 }, diamond: { dmg: 5, speed: 1.2 }, netherite: { dmg: 6, speed: 1.2 } }, shovel: { wood: { dmg: 2.5, speed: 1.0 }, copper: { dmg: 3, speed: 1.0 }, stone: { dmg: 3.5, speed: 1.0 }, iron: { dmg: 4.5, speed: 1.0 }, diamond: { dmg: 5.5, speed: 1.0 }, netherite: { dmg: 6.5, speed: 1.0 } }, hoe: { wood: { dmg: 1, speed: 1.0 }, copper: { dmg: 1, speed: 2.0 }, stone: { dmg: 1, speed: 2.0 }, iron: { dmg: 1, speed: 3.0 }, diamond: { dmg: 1, speed: 4.0 }, netherite: { dmg: 1, speed: 4.0 } }, stick: { wood: { dmg: 1, speed: 1.8 } }, shears: { iron: { dmg: 2, speed: 1.4 } } };
 

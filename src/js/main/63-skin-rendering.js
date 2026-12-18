@@ -115,23 +115,29 @@ function updateArm(dt) {
   swordBlockLerp += (blockTarget - swordBlockLerp) * Math.min(1, dt * 18);
   const bobX = viewBobX * 0.65;
   const bobY = viewBobY * 0.9;
-  /* The off-hand overlay is only animated while eating from that hand; reset
-     it first so the eating pose never sticks after the bite finishes. */
+  /* Reset both hand overlays first so an eating pose never sticks after the
+     bite finishes. */
   offhandGroup.position.copy(OFFHAND_REST_POS);
   offhandGroup.rotation.copy(OFFHAND_REST_ROT);
+  itemHolder.position.set(0, 0, 0);
+  itemHolder.rotation.set(0, 0, 0);
   if (player.eating && camMode === 0) {
-    /* Chew cycle driven by actual eat progress (not wall-clock): the item is
-       pulled to the mouth and nibbled, then the hand eases back out. */
+    /* Vanilla use pose: the item comes up to the mouth and is nibbled (the
+       chew is driven by eat progress, not wall-clock), while the forearm
+       drops away toward the bottom-right corner instead of rising over the
+       eye. */
     const chew = Math.sin(player.eatProgress * EAT_CHEW_RATE) * 0.5 + 0.5;
     const bite = chew * chew;
     if (player.eatingHand === 'off') {
       armGroup.position.copy(ARM_BASE_POS);
       armGroup.rotation.copy(ARM_BASE_ROT);
-      offhandGroup.position.set(-0.15 + bobX, -0.20 + bite * 0.10 + bobY, -0.36 + bite * 0.06);
-      offhandGroup.rotation.set(-0.55 - bite * 0.26, 0.30, -0.12);
+      offhandGroup.position.set(-0.18 + bobX, -0.16 + bite * 0.02 + bobY, -0.42);
+      offhandGroup.rotation.set(-0.25 - bite * 0.10, 0.25, 0.10);
     } else {
-      armGroup.position.set(ARM_BASE_POS.x - 0.16 + bobX, ARM_BASE_POS.y + 0.07 + bite * 0.09 + bobY, ARM_BASE_POS.z + 0.16 - bite * 0.04);
-      armGroup.rotation.set(-0.92 - bite * 0.18, -0.20, 0.38);
+      armGroup.position.set(0.125 + bobX, -0.21 + bite * 0.015 + bobY, -0.347);
+      armGroup.rotation.set(0.52 + bite * 0.05, 0.35, 0.40);
+      /* Tip the item toward the mouth as the bite lands. */
+      itemHolder.rotation.x = -0.35 - bite * 0.08;
     }
     return;
   }
@@ -260,8 +266,11 @@ function updateCamera(dt) {
     dir = _v3c.set(0, 0, -1).applyEuler(_camEuler.set(player.pitch, player.yaw, 0, 'YXZ'));
   }
   armGroup.visible = (camMode === 0);
-  /* A dead/awaiting-respawn player has no visible body, even in third person. */
-  playerModel.visible = (camMode !== 0 && player.effects.invis <= 0 &&
+  /* A dead/awaiting-respawn player has no visible body, even in third person.
+     In first person the body stays in the scene as a shadow-only caster (its
+     materials are swapped in updateModel), so the player's shadow does not
+     vanish with the camera. */
+  playerModel.visible = (player.effects.invis <= 0 &&
     !player.eliminated && !player.respawning && player.respawnCooldown <= 0);
   /* Speed-proportional sinusoidal view bob, shared with the first-person
      hand in updateArm(). */
@@ -300,6 +309,27 @@ function updateCamera(dt) {
   camera.rotation.order = 'YXZ';
   if (camMode === 1) camera.rotation.set(player.pitch + shakeY, player.yaw + shakeX, damageTilt);
   else camera.rotation.set(-player.pitch + shakeY, player.yaw + Math.PI + shakeX, -damageTilt);
+}
+/* First-person shadow: the local body is hidden from the camera, but it should
+   still cast a shadow on the ground. Swapping every mesh to a material that
+   writes neither colour nor depth makes it invisible to the main pass while the
+   shadow depth pass (which ignores colorWrite/depthWrite) still renders the
+   full silhouette. */
+const SHADOW_ONLY_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const shadowOnlySavedMats = new WeakMap();
+function setModelShadowOnly(model, on) {
+  if (!model) return;
+  model.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    if (on) {
+      if (o.material === SHADOW_ONLY_MAT) return;
+      shadowOnlySavedMats.set(o, o.material);
+      o.material = SHADOW_ONLY_MAT;
+    } else {
+      const mat = shadowOnlySavedMats.get(o);
+      if (mat !== undefined) { o.material = mat; shadowOnlySavedMats.delete(o); }
+    }
+  });
 }
 function animateModel(model, dt, e, isPlayer) {
   const P = e.renderPos || e.pos;
@@ -348,15 +378,20 @@ function animateModel(model, dt, e, isPlayer) {
     armL.rotation.z = 0; armR.rotation.z = 0;
   }
   if (isPlayer) {
+    armR.rotation.y = 0; armL.rotation.y = 0;
     if (player.eating) {
-      /* Same chew phase as the first-person arm, applied to the hand that is
-         actually eating; the head dips toward the food on every bite. */
+      /* Raise the eating hand in front of the face: positive X swings the arm
+         forward (same convention as the walk cycle). The head dips over food
+         and tips back for a potion, like vanilla. */
       const chew = Math.sin(player.eatProgress * EAT_CHEW_RATE) * 0.5 + 0.5;
       const eatingArm = player.eatingHand === 'off' ? armL : armR;
       const side = player.eatingHand === 'off' ? 1 : -1;
-      eatingArm.rotation.x = -1.15 - chew * 0.22;
-      eatingArm.rotation.z = side * 0.32;
-      headGrp.rotation.x += 0.10 + chew * 0.08;
+      const stack = handStack(player.eatingHand); const def = stack ? ITEMS[stack.id] : null;
+      const drinking = !!(def && !def.heal);
+      eatingArm.rotation.x = 1.65 + chew * 0.12;
+      eatingArm.rotation.z = side * 0.20;
+      eatingArm.rotation.y = side * 0.10;
+      headGrp.rotation.x += (drinking ? 0.14 : -0.10) + chew * 0.05;
     }
     else if (player.bowCharging) { armR.rotation.x = -0.3; armR.rotation.z = -0.4; armL.rotation.x = -0.3; armL.rotation.z = 0.4; }
     else if (swinging || (mining && mineTarget)) { const ms = swingCurve(swingT); armR.rotation.x = -0.2 + ms * 1.15; armR.rotation.z = -ms * 0.14; armL.rotation.x = -0.15; armL.rotation.z = 0; }
@@ -382,13 +417,16 @@ function animateModel(model, dt, e, isPlayer) {
 }
 function updateModel(dt) {
   setModelHurtTint(playerModel, player.hurtTimer > 0 ? player.hurtTimer / PVP_FEEL.hurtSeconds : 0);
-  if (camMode !== 0 && !player.spectator) {
+  if (!player.spectator) {
     const stack = heldStack(); const id = stack ? stack.id : null;
     if (playerModel.userData.heldItemId !== id) { setModelHeldItem(playerModel, id); playerModel.userData.heldItemId = id; }
-    /* Third-person off-hand item. */
+    /* Off-hand item on the model's left arm (first person also overlays one). */
     setModelOffhandItem(playerModel, player.offhand);
   }
-  if (camMode === 0 || player.spectator) return;
+  /* First person hides the body but keeps it for its shadow; every other view
+     renders it normally. */
+  setModelShadowOnly(playerModel, !player.spectator && camMode === 0);
+  if (player.spectator) return;
   animateModel(playerModel, dt, player, true);
 }
 

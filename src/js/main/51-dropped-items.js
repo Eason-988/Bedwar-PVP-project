@@ -7,11 +7,9 @@ const droppedPlaneMatCache = new Map();
 function getDroppedBlockMat() { let m = droppedBlockMatCache.get('block'); if (!m) { m = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.35 }); droppedBlockMatCache.set('block', m); } return m; }
 function getDroppedPlaneMat() { let m = droppedPlaneMatCache.get('plane'); if (!m) { m = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide, envMapIntensity: 0.4 }); droppedPlaneMatCache.set('plane', m); } return m; }
 function makeLadderPlaneItem(size) {
-  const geo = new THREE.PlaneGeometry(size, size); const uvAttr = geo.attributes.uv;
-  const t = T.ladder; const col = t % TPR, row = Math.floor(t / TPR);
-  uvAttr.setXY(0, col / TPR, 1 - (row + 1) / TPR); uvAttr.setXY(1, (col + 1) / TPR, 1 - (row + 1) / TPR);
-  uvAttr.setXY(2, col / TPR, 1 - row / TPR); uvAttr.setXY(3, (col + 1) / TPR, 1 - row / TPR);
-  uvAttr.needsUpdate = true; return new THREE.Mesh(geo, getDroppedPlaneMat());
+  const geo = new THREE.PlaneGeometry(size, size);
+  applyTilePlaneUVs(geo, T.ladder);
+  return new THREE.Mesh(geo, getDroppedPlaneMat());
 }
 /* One prototype per item id. Drops are visually identical, so the geometry is
    built once and shared by every clone (see DroppedItem.buildMesh). */
@@ -27,11 +25,8 @@ function droppedItemPrototype(itemId) {
       else { const size = 0.28; const geo = new THREE.BoxGeometry(size, size, size); applyBlockFaceUVs(geo, BLOCKS[def.block]); proto = new THREE.Mesh(geo, getDroppedBlockMat()); }
     } else if (def.kind === 'tool') proto = makePixelTool(def.tile, 0.6);
     else {
-      const geo = new THREE.PlaneGeometry(0.28, 0.28); const uvAttr = geo.attributes.uv;
-      const t = def.tile; const col = t % TPR, row = Math.floor(t / TPR);
-      uvAttr.setXY(0, col / TPR, 1 - (row + 1) / TPR); uvAttr.setXY(1, (col + 1) / TPR, 1 - (row + 1) / TPR);
-      uvAttr.setXY(2, col / TPR, 1 - row / TPR); uvAttr.setXY(3, (col + 1) / TPR, 1 - row / TPR);
-      uvAttr.needsUpdate = true;
+      const geo = new THREE.PlaneGeometry(0.28, 0.28);
+      applyTilePlaneUVs(geo, def.tile);
       proto = new THREE.Mesh(geo, getDroppedPlaneMat());
     }
     /* Tiny spinning items are not worth a shadow pass entry, and they force

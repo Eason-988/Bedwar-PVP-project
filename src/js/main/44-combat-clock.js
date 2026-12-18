@@ -272,9 +272,20 @@ renderer.domElement.addEventListener('mousedown', e => {
     return;
   }
   if (!NET.started) return;
-  if (matchStarting) return;
+  if (matchStarting) {
+    /* Pre-match countdown: the lounge rules apply - swing, block and use all
+       work, but there are no PvP hits and no block edits. */
+    if (e.button === 0) { mining = true; tryManualAttack(); }
+    if (e.button === 2) {
+      if (rightMouseHeld) return;
+      rightMouseHeld = true;
+      e.preventDefault();
+      handleRightClick();
+    }
+    return;
+  }
   if (player.spectator) { if (e.button === 0 || e.button === 2) useSpectatorItem(); return; }
-  if (camMode === 2 || player.eliminated || player.respawnCooldown > 0) return;
+  if (player.eliminated || player.respawnCooldown > 0) return;
   if (e.button === 0) { mining = true; tryManualAttack(); }
   if (e.button === 2) {
     /* One right-click must never place more than one block, even if the mouse

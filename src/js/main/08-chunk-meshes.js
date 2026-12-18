@@ -36,6 +36,9 @@ const getBlock = (x, y, z) => world.get(((x + 512) * 128 + (y + 64)) * 1024 + (z
    _protectingMap) and cleared with the world. Beds stay breakable by the bed
    logic even though they live in this set. */
 const mapProtected = new Set();
+/* Emissive block positions (packed voxel key -> block id). Kept in sync by
+   setBlock, so the light pool never has to scan the world. */
+const lightEmitters = new Map();
 let _protectingMap = false;
 function setBlock(x, y, z, id) {
   const key = ((x + 512) * 128 + (y + 64)) * 1024 + (z + 512);
@@ -46,6 +49,7 @@ function setBlock(x, y, z, id) {
     world.delete(key);
     if (_protectingMap) mapProtected.delete(key);
   }
+  if (BLOCK_LIGHT[id]) lightEmitters.set(key, id); else lightEmitters.delete(key);
 }
 const dirty = new Set();
 function markDirty(x, y, z) {
@@ -56,6 +60,46 @@ function markDirty(x, y, z) {
   if (mx === CH - 1) dirty.add((cx + 1) + ',' + cz);
   if (mz === 0) dirty.add(cx + ',' + (cz - 1));
   if (mz === CH - 1) dirty.add(cx + ',' + (cz + 1));
+}
+/* ---- Pooled block lights ------------------------------------------------
+   A handful of point lights follow the nearest emissive blocks to the
+   camera. One real light per lantern would be far too many for a forward
+   renderer; six covers everything close enough to matter. */
+const BLOCK_LIGHT_POOL_SIZE = 6;
+const blockLightPool = [];
+for (let i = 0; i < BLOCK_LIGHT_POOL_SIZE; i++) { const l = new THREE.PointLight(0xffffff, 0, 12, 2); l.castShadow = false; scene.add(l); blockLightPool.push(l); }
+let _lightPoolCooldown = 0;
+const _lightCandidates = [];
+function updateBlockLights(dt) {
+  _lightPoolCooldown -= dt;
+  if (_lightPoolCooldown > 0) return;
+  _lightPoolCooldown = 0.12;
+  _lightCandidates.length = 0;
+  if (lightEmitters.size) {
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (const [key, id] of lightEmitters) {
+      /* Unpack wk(x, y, z): z is 10 bits, y 7 bits, x the rest. */
+      const z = (key & 1023) - 512;
+      const t = (key - (key & 1023)) / 1024;
+      const y = (t & 127) - 64;
+      const x = (t - (t & 127)) / 128 - 512;
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, dz = z + 0.5 - cz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < 1024) _lightCandidates.push([d2, x, y, z, id]);
+    }
+    _lightCandidates.sort((a, b) => a[0] - b[0]);
+  }
+  for (let i = 0; i < blockLightPool.length; i++) {
+    const l = blockLightPool[i], c = _lightCandidates[i];
+    if (!c) { l.intensity = 0; continue; }
+    const info = BLOCK_LIGHT[c[4]];
+    l.position.set(c[1] + 0.5, c[2] + 0.5, c[3] + 0.5);
+    l.color.setHex(info.color);
+    l.distance = info.range;
+    /* Fade out at the edge of the pool so lights don't pop when the set of
+       nearest emitters changes. */
+    l.intensity = info.power * clamp(1 - Math.sqrt(c[0]) / 32, 0, 1);
+  }
 }
 const FACES = [
   { n: [0, 1, 0], shade: 1.00, v: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]] },
@@ -85,18 +129,21 @@ const TILED_MAP_FRAGMENT = '#ifdef USE_MAP\n' +
   '#endif';
 const TILED_UV_VERTEX = '#include <uv_vertex>\n\tvTileData = vec4(aTile, uv);';
 blockMat.onBeforeCompile = (shader) => {
-  shader.vertexShader = 'attribute float aSpec;\nattribute vec2 aTile;\nvarying float vSpec;\nvarying vec4 vTileData;\n' + shader.vertexShader;
-  shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSpec = aSpec;');
+  shader.vertexShader = 'attribute float aSpec;\nattribute float aGlow;\nattribute vec2 aTile;\nvarying float vSpec;\nvarying float vGlow;\nvarying vec4 vTileData;\n' + shader.vertexShader;
+  shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSpec = aSpec;\n\tvGlow = aGlow;');
   /* The quad-local uv is passed through untouched (xy = atlas tile origin,
      zw = uv). The wrap has to happen per *fragment*: both ends of a merged
      quad sit on whole numbers, so fract() in the vertex shader collapses them
      to the same value and stretches a single tile across the whole quad. */
   shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', TILED_UV_VERTEX);
-  shader.fragmentShader = 'varying float vSpec;\nvarying vec4 vTileData;\n' + shader.fragmentShader;
+  shader.fragmentShader = 'varying float vSpec;\nvarying float vGlow;\nvarying vec4 vTileData;\n' + shader.fragmentShader;
   /* onBeforeCompile still sees the raw `#include` directives (three resolves
      them later), so the lookup has to be replaced at the include, not at the
      final texture2D() call. Mirrors three r160's map_fragment. */
   shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', TILED_MAP_FRAGMENT);
+  /* Self-lit blocks (lanterns, glowstone) add their own texture colour as
+     emission, on top of whatever the scene lights do to them. */
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vGlow * diffuseColor.rgb;');
   shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(roughnessFactor, 0.13, vSpec);');
   shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = mix(metalnessFactor, 0.78, vSpec);');
 };

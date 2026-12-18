@@ -146,9 +146,10 @@ function attackEntityTarget(hit) {
   const t = typeof hit.t === 'number' ? hit.t : ENTITY_REACH;
   const hx = ex + dirX * t, hy = ey + dirY * t, hz = ez + dirZ * t;
 
-  if (NET.inLobby) {
-    /* Particle-only sparring in the lounge: the arm swings and hit sparks
-       fly, but no damage, knockback or hurt flash is applied. */
+  if (NET.inLobby || matchStarting) {
+    /* Particle-only sparring in the lounge and during the pre-match
+       countdown: the arm swings and hit sparks fly, but no damage,
+       knockback or hurt flash is applied. */
     const profile = getHeldCombatProfile();
     const chargeProgress = getAttackProgress(profile);
     SFX.hit(false);
@@ -228,7 +229,7 @@ function attackEntityTarget(hit) {
 function updateAutoAttack(dt) {
   if (!mining) return;
   if (player.swordBlocking) return;
-  if (invOpen || shopOpen || upgradeOpen || chestOpen || camMode === 2) return;
+  if (invOpen || shopOpen || upgradeOpen || chestOpen) return;
   if (player.eliminated || player.eating || player.bowCharging || player.respawnCooldown > 0 || player.spectator) return;
   if (!isPlayLocked()) return;
   const p = getAttackCooldownFraction();
@@ -242,7 +243,7 @@ function updateAutoAttack(dt) {
   resetSwingCooldown();
 }
 function tryManualAttack() {
-  if (matchEvolved || matchStarting || player.eliminated || player.eating || player.respawnCooldown > 0 || player.spectator) return;
+  if (matchEvolved || player.eliminated || player.eating || player.respawnCooldown > 0 || player.spectator) return;
   /* A left click cancels a held sword block and immediately arms the
      sprint-reset bonus, exactly like a 1.8 block-hit into a combo. */
   if (player.swordBlocking) { player.swordBlocking = false; player.sprintResetReady = true; }

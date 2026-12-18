@@ -327,11 +327,8 @@ function makeHeldBlockForModel(blockId) {
   const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = true; return mesh;
 }
 function makeHeldMaterialForModel(tile) {
-  const geo = new THREE.PlaneGeometry(0.16, 0.16); const uvAttr = geo.attributes.uv;
-  const col = tile % TPR, row = Math.floor(tile / TPR);
-  uvAttr.setXY(0, col / TPR, 1 - (row + 1) / TPR); uvAttr.setXY(1, (col + 1) / TPR, 1 - (row + 1) / TPR);
-  uvAttr.setXY(2, col / TPR, 1 - row / TPR); uvAttr.setXY(3, (col + 1) / TPR, 1 - row / TPR);
-  uvAttr.needsUpdate = true;
+  const geo = new THREE.PlaneGeometry(0.16, 0.16);
+  applyTilePlaneUVs(geo, tile);
   const mat = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, transparent: true, roughness: 0.9, metalness: 0.02 });
   const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; return mesh;
 }
@@ -458,11 +455,8 @@ let currentItemMesh = null; let currentItemKey = null;
 function makePixelTool(tile, scale = 1.0) { const group = buildPixelToolGroup(tile, (0.42 / 16) * scale, 0.05 * scale); group.rotation.set(0.12, 0.55, 0.05); group.position.set(-0.02, -0.06, -0.16); return group; }
 function makeHeldBlock(blockId) {
   if (blockId === 28) {
-    const geo = new THREE.PlaneGeometry(0.24, 0.24); const uvAttr = geo.attributes.uv;
-    const t = T.ladder; const col = t % TPR, row = Math.floor(t / TPR);
-    uvAttr.setXY(0, col / TPR, 1 - (row + 1) / TPR); uvAttr.setXY(1, (col + 1) / TPR, 1 - (row + 1) / TPR);
-    uvAttr.setXY(2, col / TPR, 1 - row / TPR); uvAttr.setXY(3, (col + 1) / TPR, 1 - row / TPR);
-    uvAttr.needsUpdate = true;
+    const geo = new THREE.PlaneGeometry(0.24, 0.24);
+    applyTilePlaneUVs(geo, T.ladder);
     const mat = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, transparent: true, roughness: 0.9, metalness: 0.02 });
     const mesh = new THREE.Mesh(geo, mat); mesh.position.set(0, 0.03, -0.16); mesh.rotation.set(0.15, 0.4, 0.1); mesh.castShadow = true; return mesh;
   }
@@ -492,13 +486,10 @@ function updateItemMesh() {
   else if (def.kind === 'tool') currentItemMesh = makePixelTool(def.tile, 1.0);
   else if (def.kind === 'bow') currentItemMesh = makeBow3D(def.tile);
   else {
-    const geo = new THREE.PlaneGeometry(0.28, 0.28); const uvAttr = geo.attributes.uv;
-    const t = def.tile; const col = t % TPR, row = Math.floor(t / TPR);
-    uvAttr.setXY(0, col / TPR, 1 - (row + 1) / TPR); uvAttr.setXY(1, (col + 1) / TPR, 1 - (row + 1) / TPR);
-    uvAttr.setXY(2, col / TPR, 1 - row / TPR); uvAttr.setXY(3, (col + 1) / TPR, 1 - row / TPR);
-    uvAttr.needsUpdate = true;
+    const geo = new THREE.PlaneGeometry(0.28, 0.28);
+    applyTilePlaneUVs(geo, def.tile);
     const mat = new THREE.MeshStandardMaterial({ map: atlasTex, alphaTest: 0.5, side: THREE.DoubleSide, transparent: true, roughness: 0.9, metalness: 0.02 });
-    currentItemMesh = new THREE.Mesh(geo, mat); currentItemMesh.position.set(0, 0.03, -0.16); currentItemMesh.rotation.set(0.15, Math.PI, 0); currentItemMesh.castShadow = true;
+    currentItemMesh = new THREE.Mesh(geo, mat); currentItemMesh.position.set(0, 0.03, -0.16); currentItemMesh.rotation.set(0.15, 0, 0); currentItemMesh.castShadow = true;
   }
   if (glintOn) applyGlintToMesh(currentItemMesh);
   itemHolder.add(currentItemMesh);

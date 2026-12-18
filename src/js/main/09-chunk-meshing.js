@@ -42,7 +42,7 @@ function buildChunk(cx, cz) {
       chestMeshes.delete(key);
     }
   }
-  const positions = []; const normals = []; const colors = []; const uvs = []; const indices = []; const specs = []; const tiles = []; let vc = 0;
+  const positions = []; const normals = []; const colors = []; const uvs = []; const indices = []; const specs = []; const tiles = []; const glows = []; let vc = 0;
   const bedSpots = []; const chestSpots = [];
   const x0 = cx * CH; const z0 = cz * CH;
   const vol = CHUNK_VOL;
@@ -80,7 +80,7 @@ function buildChunk(cx, cz) {
           for (let i = 0; i < 4; i++) {
             positions.push(verts[i][0], verts[i][1], verts[i][2]);
             normals.push(nn[0], nn[1], nn[2]);
-            colors.push(0.93, 0.93, 0.93); specs.push(0);
+            colors.push(0.93, 0.93, 0.93); specs.push(0); glows.push(0);
             uvs.push(FACE_UV[i][0], FACE_UV[i][1]);
             tiles.push(uvt[0], uvt[1]);
           }
@@ -108,6 +108,8 @@ function buildChunk(cx, cz) {
     const tile = (key >>> 8) & 0xff;
     const spec = ((key >>> 16) & 0xff) / 255;
     const aoVals = [(key >>> 24) & 3, (key >>> 26) & 3, (key >>> 28) & 3, (key >>> 30) & 3];
+    const lightDef = BLOCK_LIGHT[key & 0xff];
+    const glow = lightDef ? (lightDef.glow == null ? 1 : lightDef.glow) : 0;
     const uvt = tileUV(tile);
     const n = FACES[f].n;
     const shade = FACES[f].shade;
@@ -128,9 +130,10 @@ function buildChunk(cx, cz) {
       else { pz = z0 + plane; px = x0 + ca; py = cb; }
       positions.push(px, py, pz);
       normals.push(n[0], n[1], n[2]);
-      const k = shade * AO_LEVELS[aoVals[aoIdx[((ca === a ? 0 : 1) << 1) | (cb === b ? 0 : 1)]]];
+      const k = glow ? 1 : shade * AO_LEVELS[aoVals[aoIdx[((ca === a ? 0 : 1) << 1) | (cb === b ? 0 : 1)]]];
       colors.push(k, k, k);
       specs.push(spec);
+      glows.push(glow);
       const dA = ca - a, dB = cb - b;
       let u, v;
       if (dir.uAxisB) { u = dir.flipU ? h - dB : dB; v = dir.flipV ? w - dA : dA; }
@@ -241,6 +244,7 @@ function buildChunk(cx, cz) {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute('aTile', new THREE.Float32BufferAttribute(tiles, 2));
     g.setAttribute('aSpec', new THREE.Float32BufferAttribute(specs, 1));
+    g.setAttribute('aGlow', new THREE.Float32BufferAttribute(glows, 1));
     g.setIndex(indices); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, blockMat);
     mesh.castShadow = true; mesh.receiveShadow = true;

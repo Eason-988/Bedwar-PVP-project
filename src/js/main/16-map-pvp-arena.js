@@ -121,6 +121,7 @@ function clearWorld() {
   for (const gen of generators) { if (gen.labelEl && gen.labelEl.parentNode) gen.labelEl.parentNode.removeChild(gen.labelEl); }
   generators = [];
   world = new Map();
+  lightEmitters.clear();
   mapProtected.clear();
   dirty.clear();
   blockHistory.clear(); pendingBlockChanges.clear();

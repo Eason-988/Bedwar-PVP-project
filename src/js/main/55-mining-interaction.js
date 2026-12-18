@@ -92,7 +92,7 @@ function consumableEffects(def) {
   return null;
 }
 function tryStartEating(hand) {
-  if (matchStarting || invOpen || shopOpen || upgradeOpen || chestOpen || player.eliminated || player.respawnCooldown > 0 || player.spectator) return false;
+  if (invOpen || shopOpen || upgradeOpen || chestOpen || player.eliminated || player.respawnCooldown > 0 || player.spectator) return false;
   if (!isPlayLocked()) return false;
   const stack = handStack(hand); const def = stack ? ITEMS[stack.id] : null;
   if (!def || def.kind !== 'consumable') return false;
@@ -214,7 +214,7 @@ function handleRightClick() {
 /* (off-hand shield equipping removed) */
 function updateMining(dt) {
   const locked = isPlayLocked();
-  const canMine = !matchStarting && mining && !invOpen && !shopOpen && !upgradeOpen && !chestOpen && locked && camMode !== 2 && !player.eliminated && !player.eating && !player.bowCharging && player.respawnCooldown <= 0 && !player.spectator;
+  const canMine = !matchStarting && mining && !invOpen && !shopOpen && !upgradeOpen && !chestOpen && locked && !player.eliminated && !player.eating && !player.bowCharging && player.respawnCooldown <= 0 && !player.spectator;
   mineNetTimer += dt;
   if (!canMine) {
     mineTarget = null; mineProgress = 0; crackMesh.visible = false;
