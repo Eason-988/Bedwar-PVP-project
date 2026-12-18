@@ -270,22 +270,34 @@ const crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.004, 1.004, 1.004), cra
 crackMesh.visible = false; scene.add(crackMesh);
 function setCrackStage(s) { s = clamp(s, 0, 9); crackTex.offset.y = 1 - (s + 1) * 0.1; }
 
-const crackTex2 = new THREE.CanvasTexture(crackCanvas);
-crackTex2.magFilter = THREE.NearestFilter; crackTex2.minFilter = THREE.NearestFilter; crackTex2.generateMipmaps = false;
-crackTex2.repeat.set(1, 0.1);
-const crackMat2 = new THREE.MeshBasicMaterial({ map: crackTex2, alphaTest: 0.4, transparent: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-const remoteCrackMesh = new THREE.Mesh(new THREE.BoxGeometry(1.006, 1.006, 1.006), crackMat2);
-remoteCrackMesh.visible = false; scene.add(remoteCrackMesh);
-let remoteMine = null;
+/* Remote mining cracks: a small pool of meshes keyed by player, so two people
+   breaking blocks at once each show their own progress instead of fighting
+   over one shared overlay (the old single mesh only ever showed the last
+   miner, and a stale entry hid everyone else's animation). */
+const REMOTE_CRACK_SLOTS = 4;
+const remoteCrackSlots = [];
+for (let i = 0; i < REMOTE_CRACK_SLOTS; i++) {
+  const tex = new THREE.CanvasTexture(crackCanvas);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  tex.repeat.set(1, 0.1);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.4, transparent: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.006, 1.006, 1.006), mat);
+  mesh.visible = false; scene.add(mesh);
+  remoteCrackSlots.push({ mesh, tex });
+}
+const remoteMines = new Map();      // player id -> { x, y, z, p, until }
 function updateRemoteMine() {
-  if (remoteMine && performance.now() < remoteMine.until) {
-    remoteCrackMesh.visible = true;
-    remoteCrackMesh.position.set(remoteMine.x + 0.5, remoteMine.y + 0.5, remoteMine.z + 0.5);
-    const s = clamp(Math.floor((remoteMine.p || 0) * 10), 0, 9);
-    crackTex2.offset.y = 1 - (s + 1) * 0.1;
-  } else {
-    remoteCrackMesh.visible = false;
-    if (remoteMine && performance.now() >= remoteMine.until) remoteMine = null;
+  const now = performance.now();
+  for (const [id, m] of remoteMines) if (now >= m.until) remoteMines.delete(id);
+  let used = 0;
+  for (const m of remoteMines.values()) {
+    if (used >= remoteCrackSlots.length) break;
+    const slot = remoteCrackSlots[used++];
+    slot.mesh.visible = true;
+    slot.mesh.position.set(m.x + 0.5, m.y + 0.5, m.z + 0.5);
+    const s = clamp(Math.floor((m.p || 0) * 10), 0, 9);
+    slot.tex.offset.y = 1 - (s + 1) * 0.1;
   }
+  for (let i = used; i < remoteCrackSlots.length; i++) remoteCrackSlots[i].mesh.visible = false;
 }
 

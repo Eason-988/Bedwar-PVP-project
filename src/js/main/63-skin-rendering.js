@@ -142,11 +142,18 @@ function updateArm(dt) {
     return;
   }
   if (player.bowCharging && camMode === 0) {
-    /* Pull the bow backward and inward as the charge builds. */
+    /* The bow is pushed out in front of the arm and drawn slightly toward the
+       face as the charge builds; the arm itself stays in its natural
+       foreshortened pose so the bow, not a wall of forearm, fills the view. */
     const c = clamp(player.bowCharge, 0, 1);
-    const pull = c * 0.40;
-    armGroup.position.set(ARM_BASE_POS.x - 0.20 - pull * 0.30 + bobX, ARM_BASE_POS.y + 0.04 + bobY, ARM_BASE_POS.z + 0.20 + pull);
-    armGroup.rotation.set(-0.28 - c * 0.12, -1.18 - c * 0.10, 0.18 + c * 0.06);
+    armGroup.position.set(ARM_BASE_POS.x - 0.04 * c + bobX, ARM_BASE_POS.y + bobY, ARM_BASE_POS.z);
+    armGroup.rotation.set(0.10 + 0.08 * c, -0.35, 0.20 - 0.05 * c);
+    /* An off-hand bow is drawn by the off-hand overlay; only move the main
+       item when the bow is actually in the main hand. */
+    if (player.bowHand !== 'off') {
+      itemHolder.position.set(-0.35 + 0.02 * c, 0.16 + 0.01 * c, -0.60 + 0.10 * c);
+      itemHolder.rotation.set(-0.10 + 0.05 * c, 0.35, -0.35 + 0.10 * c);
+    }
     return;
   }
   if (camMode !== 0) return;
@@ -377,24 +384,44 @@ function animateModel(model, dt, e, isPlayer) {
     armL.rotation.x = -sw * amp * 0.8; armR.rotation.x = sw * amp * 0.8;
     armL.rotation.z = 0; armR.rotation.z = 0;
   }
-  if (isPlayer) {
-    armR.rotation.y = 0; armL.rotation.y = 0;
-    if (player.eating) {
-      /* Raise the eating hand in front of the face: positive X swings the arm
-         forward (same convention as the walk cycle). The head dips over food
-         and tips back for a potion, like vanilla. */
-      const chew = Math.sin(player.eatProgress * EAT_CHEW_RATE) * 0.5 + 0.5;
-      const eatingArm = player.eatingHand === 'off' ? armL : armR;
-      const side = player.eatingHand === 'off' ? 1 : -1;
-      const stack = handStack(player.eatingHand); const def = stack ? ITEMS[stack.id] : null;
-      const drinking = !!(def && !def.heal);
-      eatingArm.rotation.x = 1.65 + chew * 0.12;
-      eatingArm.rotation.z = side * 0.20;
-      eatingArm.rotation.y = side * 0.10;
-      headGrp.rotation.x += (drinking ? 0.14 : -0.10) + chew * 0.05;
-    }
-    else if (player.bowCharging) { armR.rotation.x = -0.3; armR.rotation.z = -0.4; armL.rotation.x = -0.3; armL.rotation.z = 0.4; }
-    else if (swinging || (mining && mineTarget)) { const ms = swingCurve(swingT); armR.rotation.x = -0.2 + ms * 1.15; armR.rotation.z = -ms * 0.14; armL.rotation.x = -0.15; armL.rotation.z = 0; }
+  /* Pose state comes from the local player or from the synced remote fields,
+     so one animation path drives everyone. */
+  const eatingNow = isPlayer ? player.eating : !!e.eating;
+  const eatProg = isPlayer ? player.eatProgress : (e.eatProgress || 0);
+  const eatHand = isPlayer ? (player.eatingHand || 'main') : (e.eatingHand || 'main');
+  const bowNow = isPlayer ? player.bowCharging : !!e.bowCharging;
+  const bowC = clamp(isPlayer ? player.bowCharge : (e.bowCharge || 0), 0, 1);
+  const bowHandNow = isPlayer ? (player.bowHand || 'main') : (e.bowHand || 'main');
+  armR.rotation.y = 0; armL.rotation.y = 0;
+  if (eatingNow) {
+    /* Raise the eating hand in front of the face: positive X swings the arm
+       forward (same convention as the walk cycle). The head dips over food
+       and tips back for a potion, like vanilla. */
+    const chew = Math.sin(eatProg * EAT_CHEW_RATE) * 0.5 + 0.5;
+    const eatingArm = eatHand === 'off' ? armL : armR;
+    const side = eatHand === 'off' ? 1 : -1;
+    const itemId = eatHand === 'off' ? e.offhand
+      : (isPlayer ? (inv[selectedSlot] ? inv[selectedSlot].id : null) : e.heldItemId);
+    const def = itemId ? ITEMS[itemId] : null;
+    const drinking = !!(def && !def.heal);
+    eatingArm.rotation.x = 1.65 + chew * 0.12;
+    eatingArm.rotation.z = side * 0.20;
+    eatingArm.rotation.y = side * 0.10;
+    headGrp.rotation.x += (drinking ? 0.14 : -0.10) + chew * 0.05;
+  } else if (bowNow) {
+    /* Bow arm punches forward while the draw hand comes back to the cheek,
+       opening up as the charge builds. Mirrored for an off-hand bow. */
+    const bowArm = bowHandNow === 'off' ? armL : armR;
+    const drawArm = bowHandNow === 'off' ? armR : armL;
+    const mirror = bowHandNow === 'off' ? -1 : 1;
+    bowArm.rotation.x = 1.45;
+    bowArm.rotation.y = mirror * 0.10;
+    bowArm.rotation.z = -mirror * 0.05;
+    drawArm.rotation.x = 1.35 + bowC * 0.10;
+    drawArm.rotation.y = -mirror * (0.20 + bowC * 0.10);
+    drawArm.rotation.z = mirror * (0.50 + bowC * 0.10);
+  } else if (isPlayer) {
+    if (swinging || (mining && mineTarget)) { const ms = swingCurve(swingT); armR.rotation.x = -0.2 + ms * 1.15; armR.rotation.z = -ms * 0.14; armL.rotation.x = -0.15; armL.rotation.z = 0; }
   } else {
     if (e.miningActive) {
       const phase = ((performance.now() * 0.001 / SWING_DURATION) + (e._swingSeed || 0)) % 1;
@@ -405,8 +432,9 @@ function animateModel(model, dt, e, isPlayer) {
       armR.rotation.x = -0.2 + ms * 1.15; armR.rotation.z = -0.05; armL.rotation.x = -0.15; armL.rotation.z = 0.05;
     }
   }
-  /* Blocking is a full-body pose so other players can see it. */
-  const blockSword = isPlayer ? !!player.swordBlocking : !!e.swordBlocking;
+  /* Blocking is a full-body pose so other players can see it; it never wins
+     over an eating or bow pose. */
+  const blockSword = !eatingNow && !bowNow && (isPlayer ? !!player.swordBlocking : !!e.swordBlocking);
   if (blockSword) {
     armR.rotation.x = 1.18; armR.rotation.z = -0.45;
     armL.rotation.x = 0.35; armL.rotation.z = 0.10;

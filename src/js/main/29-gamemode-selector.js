@@ -147,7 +147,7 @@ function resetNetSession() {
   document.getElementById('deadOverlay').classList.remove('show');
   document.getElementById('respawnOverlay').classList.remove('show');
   chatPanel.innerHTML = '';
-  if (typeof remoteMine !== 'undefined') remoteMine = null;
+  if (typeof remoteMines !== 'undefined') remoteMines.clear();
   rebuildTeamButtons();
   rebuildMapButtons();
 }

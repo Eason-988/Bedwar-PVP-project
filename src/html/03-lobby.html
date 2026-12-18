@@ -12,16 +12,6 @@
     </div>
     <div class="lobby-panel active" id="panel-host">
       <div class="lobby-row"><label>Your name</label><input type="text" id="hostName" maxlength="16" placeholder="Steve" value=""></div>
-      <div class="lobby-row"><label>Relay</label>
-        <select id="relaySelect">
-          <option value="auto">Auto (HiveMQ · free public relay)</option>
-          <option value="hivemq">HiveMQ · broker.hivemq.com</option>
-          <option value="mosquitto">Mosquitto · test.mosquitto.org</option>
-          <option value="emqx">EMQX · broker.emqx.io</option>
-          <option value="custom">Custom server</option>
-        </select>
-      </div>
-      <div class="lobby-row" id="relayCustomRow"><label>Server</label><input type="text" id="relayCustom" placeholder="wss://your-relay:8084/mqtt"></div>
       <div class="lobby-row"><label>Bots</label>
         <select id="botCount" title="Bots only fill teams that no human has picked">
           <option value="0" selected>0 · none</option>
@@ -94,6 +84,6 @@
     <div id="lobbyStatus">Not connected.</div>
     <div id="lobbyHowTo"><b>HOW TO PLAY</b> · Break the enemy beds, protect yours. Iron, gold, diamond and emerald generators drop resources on the islands. Press <b>E</b> for your inventory and shop, <b>RMB</b> to place/use, <b>LMB</b> to mine/attack. Buy team upgrades with diamonds. If your bed is destroyed you cannot respawn — so defend it!</div>
   </div>
-  <div id="lobbyHint">Rooms are relayed by a free public server · no port forwarding needed<br>Share the code with friends · up to 4 players (one per team)</div>
+  <div id="lobbyHint">Matchmaking runs on HiveMQ · gameplay connects players directly (P2P) · no port forwarding needed<br>Share the code with friends · up to 4 players (one per team)</div>
   </div>
 </div>

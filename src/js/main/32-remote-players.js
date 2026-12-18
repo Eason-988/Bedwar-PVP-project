@@ -55,6 +55,8 @@ class RemotePlayer {
     this.heldItemId = 'wood_sword'; this._lastHeldId = null;
     this.offhand = null; this.swordBlocking = false;
     this.miningActive = false;
+    this.bowCharging = false; this.bowCharge = 0; this.bowHand = 'main';
+    this.eating = false; this.eatProgress = 0; this.eatingHand = 'main';
     this.timers = { swing: 0, flash: 0 };
     this.hurtTime = 0;
     this.hurtTimer = 0;          // 0.5 s melee invulnerability / red flash
@@ -199,6 +201,11 @@ class RemotePlayer {
       if (oh !== this.offhand) { this.offhand = oh; setModelOffhandItem(this.model, oh); }
     }
     if (typeof data.sb === 'boolean') this.swordBlocking = data.sb;
+    if (typeof data.bw === 'number') { this.bowCharge = clamp(data.bw, 0, 1); this.bowCharging = this.bowCharge > 0; }
+    if (typeof data.bh === 'string') this.bowHand = data.bh || 'main';
+    if (typeof data.ea === 'number') this.eating = !!data.ea;
+    if (typeof data.ep === 'number') this.eatProgress = Math.max(0, data.ep);
+    if (typeof data.eh === 'string') this.eatingHand = data.eh || 'main';
   }
   updateInterpolation() {
     const buf = this.stateBuffer;

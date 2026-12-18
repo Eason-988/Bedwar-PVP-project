@@ -105,18 +105,10 @@ async function connectRoom(code, asHost) {
     connectLocal(code);
     return;
   }
-  let candidates = relayCandidates();
+  /* HiveMQ is the only relay, so there is nothing to rank or choose. Retrying
+     the stable broker is safer than silently switching to a flaky one. */
+  const candidates = RELAYS.slice();
   const failed = [];
-  /* Host: pick the free relay with the lowest measured round-trip time instead
-     of always taking the same default server. The choice is cached for 30 min,
-     so only the first room of a session pays the ~2 s probe cost. */
-  if (asHost) {
-    const sel = relaySelectEl ? relaySelectEl.value : 'auto';
-    const custom = relayCustomEl ? relayCustomEl.value.trim() : '';
-    if (sel === 'auto' && !custom) {
-      try { candidates = await rankRelaysByLatency(candidates); } catch (e) { }
-    }
-  }
   for (let i = 0; i < candidates.length; i++) {
     const info = candidates[i];
     setLobbyStatus((asHost ? 'Connecting to ' : 'Looking for room on ') + info.name + ' (' + (i + 1) + '/' + candidates.length + ')');
@@ -127,7 +119,7 @@ async function connectRoom(code, asHost) {
     try { client.options.reconnectPeriod = 1600; } catch (e) { }
     attachRelayHandlers(client);
     onRelayReady();
-    if (asHost) { rememberRelay(info.key); return; }
+    if (asHost) return;
     const found = await waitForHost(2800);
     if (found) {
       const state = await waitForLobbyState(1800);
@@ -138,31 +130,30 @@ async function connectRoom(code, asHost) {
         NET.mode = 'idle'; NET.roomCode = null; NET.myId = null;
         return;
       }
-      rememberRelay(info.key); return;
+      return;
     }
     teardownRelay(true);
   }
-  /* Public sandboxes occasionally refuse a single handshake. Give the relays
-     that never accepted a connection one more try before giving up, so one
-     flaky broker cannot make an existing room look missing. */
-  if (!asHost) {
-    for (const info of failed) {
-      setLobbyStatus('Retrying ' + info.name + '.');
-      let client = null;
-      try { client = await mqttConnectOnce(info, 6000); }
-      catch (e) { continue; }
-      relay = info; relayClient = client; NET.transport = 'mqtt';
-      try { client.options.reconnectPeriod = 1600; } catch (e) { }
-      attachRelayHandlers(client);
-      onRelayReady();
-      if (await waitForHost(2800)) { rememberRelay(info.key); return; }
-      teardownRelay(true);
-    }
+  /* A public broker occasionally refuses a single handshake. Retry the failed
+     connection once (for hosts too) before falling back to same-machine mode,
+     so one transient error cannot make an existing room look missing. */
+  for (const info of failed) {
+    setLobbyStatus('Retrying ' + info.name + '.');
+    let client = null;
+    try { client = await mqttConnectOnce(info, 6000); }
+    catch (e) { continue; }
+    relay = info; relayClient = client; NET.transport = 'mqtt';
+    try { client.options.reconnectPeriod = 1600; } catch (e) { }
+    attachRelayHandlers(client);
+    onRelayReady();
+    if (asHost) return;
+    if (await waitForHost(2800)) return;
+    teardownRelay(true);
   }
   const missedRoom = NET.mode === 'client';
   connectLocal(code);
   if (missedRoom) {
-    setLobbyStatus('Room ' + code + ' was not found on any relay. Check the code, or make sure the host is online.');
+    setLobbyStatus('Room ' + code + ' was not found on HiveMQ. Check the code, or make sure the host is online.');
   }
 }
 function connectLocal(code) {
@@ -179,9 +170,9 @@ function connectLocal(code) {
   subscribeRoomTopics();
   onRelayReady();
   if (NET.mode === 'host' && !NET.started) {
-    setLobbyStatus('Relay unreachable - room is in local mode (same-browser tabs only).');
+    setLobbyStatus('HiveMQ unreachable - room is in local mode (same-browser tabs only).');
   } else if (NET.mode === 'client' && !NET.hostId) {
-    setLobbyStatus('Relay unreachable - local mode has no other players.');
+    setLobbyStatus('HiveMQ unreachable - local mode has no other players.');
   }
   updateNetBadge();
 }

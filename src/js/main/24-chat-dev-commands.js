@@ -34,6 +34,9 @@ const DEV_GIVE_ALIASES = {
 const DEV_HELP_LINES = [
   ['/developer [on|off]', 'Enable or disable developer mode.'],
   ['/give <iron|gold|emerald|diamond|item id> [amount]', 'Add resources or any item (default 64).'],
+  ['/give all [amount]', 'Every item type, one stack each, in rotating batches (inventory holds 36).'],
+  ['/give list', 'List every item id you can give.'],
+  ['/clearinv', 'Empty your inventory.'],
   ['/heal', 'Refill your health.'],
   ['/gamemode spectator', 'Inspect the match: free camera or third-person follow (F5 cycles, Q/R switch target).'],
   ['/gamemode survival', 'Leave spectator mode and return to your body.'],
@@ -64,6 +67,60 @@ function devGive(id, amount) {
   if (given <= 0) { devSay('Inventory is full - nothing was added.', '#ff8888'); return; }
   devSay('Gave ' + given + ' x ' + def.name + (leftover > 0 ? ' (' + leftover + ' did not fit - inventory full)' : ''), '#7fe0a0');
 }
+/* /give all walks the ITEMS registry one batch at a time. The inventory only
+   holds 36 stacks, so a cursor makes repeated calls hand out new item types
+   instead of the same first few (clearing the inventory keeps the cursor, so
+   the next batch continues where the full one stopped). UI-only and
+   unplaceable-forever entries are skipped; anything else can still be
+   requested explicitly by id. */
+const DEV_GIVE_ALL = { cursor: 0, ids: null };
+function devWrappableItemIds() {
+  if (!DEV_GIVE_ALL.ids) {
+    DEV_GIVE_ALL.ids = Object.keys(ITEMS).filter(id => {
+      const def = ITEMS[id];
+      if (def.kind === 'spectator' || def.kind === 'upgrade') return false;
+      const block = def.block ? BLOCKS[def.block] : null;
+      return !(block && block.unbreakable);
+    });
+  }
+  return DEV_GIVE_ALL.ids;
+}
+function devGiveAll(amount) {
+  const ids = devWrappableItemIds();
+  if (!ids.length) { devSay('No items available to give.', '#ff8888'); return; }
+  let index = DEV_GIVE_ALL.cursor % ids.length;
+  let types = 0, items = 0, stopped = false;
+  /* One pass over the registry per call (no wrap inside a batch), so a batch
+     never repeats a type and every call hands out something new. */
+  for (; index < ids.length; index++) {
+    const def = ITEMS[ids[index]];
+    const total = Math.max(1, Math.min(def.stack, amount));
+    const leftover = addItemStack({ id: def.id, count: total });
+    if (leftover < total) { types++; items += total - leftover; }
+    if (leftover > 0) { stopped = true; break; }
+  }
+  DEV_GIVE_ALL.cursor = index >= ids.length ? 0 : index;
+  updateUI();
+  if (shopOpen) updateShopUI();
+  if (upgradeOpen) updateUpgradeUI();
+  if (!types) { devSay('Inventory is full - nothing was added. Run /clearinv first.', '#ff8888'); return; }
+  devSay('Gave ' + items + ' items across ' + types + ' types.', '#7fe0a0');
+  devSay(stopped ? 'Inventory is full - /clearinv, then /give all again for the next batch.'
+    : 'That was the last batch - the next /give all starts over from the top.', '#9fe0ff');
+}
+function devGiveList() {
+  const ids = devWrappableItemIds();
+  for (let i = 0; i < ids.length; i += 6) devSay(ids.slice(i, i + 6).join(', '), '#9fe0ff');
+  devSay(ids.length + ' item ids. /give <id> [amount] to add any of them.', '#ffd966');
+}
+function devClearInventory() {
+  let stacks = 0;
+  for (let i = 0; i < inv.length; i++) { if (inv[i]) { stacks++; inv[i] = null; } }
+  updateUI();
+  if (shopOpen) updateShopUI();
+  if (upgradeOpen) updateUpgradeUI();
+  devSay(stacks ? 'Inventory cleared (' + stacks + ' stacks).' : 'Inventory was already empty.', '#7fe0a0');
+}
 function runChatCommand(raw) {
   const parts = raw.replace(/^\//, '').trim().split(/\s+/);
   const cmd = (parts.shift() || '').toLowerCase();
@@ -90,16 +147,21 @@ function runChatCommand(raw) {
   switch (cmd) {
     case 'give': {
       const key = (parts[0] || '').toLowerCase();
-      if (!key) { devSay('Usage: /give <iron|gold|emerald|diamond|item id> [amount]', '#ff8888'); return; }
+      if (!key) { devSay('Usage: /give <iron|gold|emerald|diamond|item id|all|list> [amount]', '#ff8888'); return; }
       const id = DEV_GIVE_ALIASES[key] || key;
       let amount = 64;
       if (parts[1] !== undefined) {
         amount = parseInt(parts[1], 10);
         if (!Number.isFinite(amount) || amount < 1) { devSay('Amount must be a whole number of at least 1.', '#ff8888'); return; }
       }
-      devGive(id, amount);
+      if (id === 'all') devGiveAll(amount);
+      else if (id === 'list') devGiveList();
+      else devGive(id, amount);
       break;
     }
+    case 'clearinv':
+      devClearInventory();
+      break;
     case 'heal':
       player.health = player.maxHealth;
       updateHealthBar();

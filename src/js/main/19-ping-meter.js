@@ -7,9 +7,9 @@
        (client -> broker -> peer -> broker -> client)
      · the broker itself is pinged every ~2 s
        (client -> broker -> client, used for the HUD meter when alone)
-   The round-trip times feed the top-left HUD meter, the ping shown on every
-   player's nametag, and the relay ranking used when a room is created.
-   All probes are QoS 0 and tiny, so they cost the broker almost nothing.
+   The round-trip times feed the top-left HUD meter and the ping shown on
+   every player's nametag. All probes are QoS 0 and tiny, so they cost the
+   broker almost nothing.
    ========================================================================== */
 const PING = {
   self: { rtt: 0, ema: 0, at: 0 },
@@ -39,6 +39,9 @@ function pingTick(now) {
     if (!link.openedAt || !peerLinkOpen(link)) continue;
     if (now - Math.max(link.lastRecv, link.openedAt) > 6000) closePeerLink(id, true);
   }
+  /* Keep trying to put every peer on a direct link; the relay covers the
+     meantime, so this only ever improves latency. */
+  maintainPeerLinks(now);
   const t = now / 1000;
   if (t - PING.lastPeerPing >= PING_PEER_INTERVAL) {
     PING.lastPeerPing = t;

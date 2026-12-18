@@ -132,29 +132,4 @@ function peerIdForRoom(code) {
   try { sessionStorage.setItem(key, id); } catch (e) { }
   return id;
 }
-function normalizeWsUrl(u) {
-  u = (u || '').trim();
-  if (!u) return '';
-  if (/^wss?:\/\//i.test(u)) return u;
-  if (/^https:\/\//i.test(u)) return 'wss://' + u.slice(8);
-  if (/^http:\/\//i.test(u)) return 'ws://' + u.slice(7);
-  return 'wss://' + u;
-}
-function relayPreference() { try { return localStorage.getItem(RELAY_PREF_KEY) || ''; } catch (e) { return ''; } }
-function rememberRelay(key) { try { localStorage.setItem(RELAY_PREF_KEY, key); } catch (e) { } }
-function relayCandidates() {
-  const custom = normalizeWsUrl(relayCustomEl ? relayCustomEl.value : '');
-  const sel = relaySelectEl ? relaySelectEl.value : 'auto';
-  if (custom) return [{ key: 'custom', name: 'Custom', url: custom }];
-  if (sel && sel !== 'auto' && sel !== 'custom') {
-    const only = RELAYS.find(r => r.key === sel);
-    if (only) return [only];
-  }
-  const pref = relayPreference();
-  const stats = relayStats();
-  const score = r => { const s = stats[r.key]; return (s && s.rtt > 0) ? s.rtt : 1e9; };
-  /* Fastest relay we have measured goes first; the manual pick breaks ties, so
-     a player who knows their best broker still starts with it. */
-  return RELAYS.slice().sort((a, b) => (score(a) - score(b)) || (a.key === pref ? -1 : b.key === pref ? 1 : 0));
-}
 

@@ -10,7 +10,7 @@
 #lobby h1{font-size:clamp(16px,calc(3.2vmin + 8px),26px);letter-spacing:clamp(1px,.55vw,4px);text-align:center}
 #lobby h2{font-size:clamp(8px,calc(1.4vmin + 4px),12px);letter-spacing:clamp(1px,.5vw,3px);text-align:center;margin-bottom:clamp(10px,3vh,26px)}
 .lobby-box{min-width:0;width:min(560px,100%);padding:clamp(12px,2.4vh,22px) clamp(12px,3vw,30px)}
-.lobby-row input[type=text],.lobby-row select,#relaySelect{min-width:0}
+.lobby-row input[type=text],.lobby-row select{min-width:0}
 
 @media (max-width:560px){
   #lobbyInner{padding:14px 10px}
@@ -32,7 +32,6 @@
   .lobby-row{margin-bottom:6px;gap:6px}
   .lobby-row label{width:82px;font-size:10px}
   .lobby-row input[type=text]{font-size:11px;padding:7px 9px;letter-spacing:1px}
-  #relaySelect{font-size:11px;padding:7px 9px}
   .lobby-row select{font-size:11px;padding:7px 9px}
   #roomCodeBox{font-size:12px!important;padding:7px 9px!important;letter-spacing:3px!important}
   .lobby-btn{padding:9px 14px;font-size:11px;letter-spacing:1px}

@@ -71,5 +71,5 @@ phones and tablets.
 ## Tech
 
 - Three.js 0.160 (CDN, with fallback URLs)
-- Public MQTT relay for room matchmaking, WebRTC data channels for gameplay
+- HiveMQ public relay for matchmaking/signalling, WebRTC data channels for gameplay (relay fallback)
 - Procedural textures and synthesized audio - no asset files

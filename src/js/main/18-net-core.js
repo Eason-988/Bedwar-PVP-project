@@ -1,16 +1,18 @@
 /* ============================================================================
-   9. NETWORKING - free public MQTT relay (no P2P, no port forwarding)
+   9. NETWORKING - HiveMQ signalling relay + direct P2P fast lane
    ----------------------------------------------------------------------------
-   v7.0 replaces the PeerJS/WebRTC star with a normal pub/sub relay.
+   Each room is a topic namespace on HiveMQ's free public MQTT broker reachable
+   over secure WebSockets. The broker carries the lobby (presence, skins,
+   roster, lobby snapshots) and the WebRTC signalling handshake, and it is the
+   fallback for gameplay packets when a direct link cannot be established.
 
-   Old model: every packet went client -> host -> client over a WebRTC data
-   channel. A single bad NAT, a slow host uplink or a backgrounded host tab
-   stalled the whole match, and ICE failures left players unable to join.
-
-   New model: each room is a topic namespace on a free, public MQTT broker
-   reachable over secure WebSockets. The broker fans messages out directly, so
-   latency no longer depends on the host's upload bandwidth and firewalls /
-   NAT never block a connection.
+   Gameplay itself prefers a direct RTCPeerConnection between players (see
+   20-webrtc-fast-lane.js): the free broker is great at fan-out but its
+   round trips are 200-400 ms from many networks, which is far too slow for
+   movement, mining and combat. HiveMQ is the only relay we keep because it is
+   the one that stayed reliable under load in testing; every other free
+   sandbox either dropped messages or went down, and a flaky relay is worse
+   than no choice at all.
 
        vbw4/<ROOM>/all        broadcast (all gameplay messages)
        vbw4/<ROOM>/u/<id>     direct messages (host -> one player)
@@ -24,25 +26,18 @@
    ========================================================================== */
 const NET_NS = 'vbw4';
 const RELAYS = [
-  /* Free public brokers, no account / API key required. The host picks the one
-     with the lowest measured round-trip time (see rankRelaysByLatency); the
-     order below is only the fallback when every probe fails.
-
-     Notes from testing the public sandboxes: EMQX silently drops most messages
-     when a client publishes faster than a few per second, and Mosquitto's test
-     server is frequently congested, so both stay behind the two stable ones. */
-  { key: 'hivemq', name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
-  { key: 'eclipse', name: 'Eclipse', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
-  { key: 'mosquitto', name: 'Mosquitto', url: 'wss://test.mosquitto.org:8081/mqtt' },
-  { key: 'emqx', name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' }
+  /* The only relay. Free, no account / API key required, and the one public
+     broker that stayed reliable under a match's publish rate. EMQX dropped
+     messages under load, Mosquitto was frequently congested, and Eclipse was
+     not dependable enough to keep as a failover - a relay that silently loses
+     packets is worse than retrying the stable one. */
+  { key: 'hivemq', name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' }
 ];
 const MQTT_CDNS = [
   'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js',
   'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',
   'https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js'
 ];
-const RELAY_PREF_KEY = 'vbw5_relay';
-
 const NET = {
   mode: 'idle',                 // 'idle' | 'host' | 'client'
   transport: 'none',            // 'mqtt' | 'local' | 'offline' | 'none'
@@ -142,7 +137,7 @@ loadMqttLib();
 function roomBase() { return NET_NS + '/' + NET.roomCode; }
 function NT(name) { return roomBase() + '/' + name; }
 
-/* ---- Same-machine fallback bus (used only if every relay is unreachable) ---- */
+/* ---- Same-machine fallback bus (used only if HiveMQ is unreachable) ---- */
 const LocalBus = {
   ch: null, subs: [],
   open(code) {

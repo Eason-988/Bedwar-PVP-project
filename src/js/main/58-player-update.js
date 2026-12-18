@@ -7,7 +7,7 @@ const NET_SEND_INTERVAL = 0.033;          // 30 Hz while moving: smooth without 
 const NET_IDLE_SEND_INTERVAL = 0.75;      // standing still: a keep-alive every 750 ms is enough
 const NET_KEYFRAME_INTERVAL = 1000;       // repeat the optional fields once a second so a lost packet self-heals
 let netSeqCounter = 0;
-const _lastSentState = { px: 99999, py: 99999, pz: 99999, yaw: 999, pitch: 999, hp: -1, item: null, sneak: null, mining: null, sw: null, ar: '', rs: null, oh: null, sb: null, lastTime: 0, lastFull: 0 };
+const _lastSentState = { px: 99999, py: 99999, pz: 99999, yaw: 999, pitch: 999, hp: -1, item: null, sneak: null, mining: null, sw: null, ar: '', rs: null, oh: null, sb: null, bw: null, bh: null, ea: null, ep: null, eh: null, lastTime: 0, lastFull: 0 };
 function sendLocalState() {
   if (!NET.started && !NET.inLobby) return;
   if (NET.mode !== 'host' && NET.mode !== 'client') return;
@@ -23,19 +23,30 @@ function sendLocalState() {
   const sbKey = !!player.swordBlocking;
   const mg = !!(mining && mineTarget);
   const rs = !!player.respawning;
+  /* Pose state that only exists on the sender used to stay local, so everyone
+     else saw a charging bow or a eaten apple as a frozen arm. Charge/eat
+     progress changes every frame, which also keeps the packet flowing while
+     the player stands still. */
+  const bw = player.bowCharging ? Math.round(clamp(player.bowCharge, 0, 1) * 100) / 100 : 0;
+  const bh = player.bowCharging ? (player.bowHand || 'main') : '';
+  const ea = player.eating ? 1 : 0;
+  const ep = player.eating ? Math.round(player.eatProgress * 100) / 100 : 0;
+  const eh = player.eating ? (player.eatingHand || 'main') : '';
   const now = performance.now();
   const distSq = (px - _lastSentState.px) ** 2 + (py - _lastSentState.py) ** 2 + (pz - _lastSentState.pz) ** 2;
   const rotChanged = Math.abs(ry - _lastSentState.yaw) > 0.02 || Math.abs(rp - _lastSentState.pitch) > 0.02;
-  const changed = distSq > 0.0016 || rotChanged || hp !== _lastSentState.hp || item !== _lastSentState.item || player.sneak !== _lastSentState.sneak || mg !== _lastSentState.mining || sw !== _lastSentState.sw || arKey !== _lastSentState.ar || rs !== _lastSentState.rs || ohKey !== _lastSentState.oh || sbKey !== _lastSentState.sb || now - _lastSentState.lastTime > (NET_IDLE_SEND_INTERVAL * 1000);
+  const changed = distSq > 0.0016 || rotChanged || hp !== _lastSentState.hp || item !== _lastSentState.item || player.sneak !== _lastSentState.sneak || mg !== _lastSentState.mining || sw !== _lastSentState.sw || arKey !== _lastSentState.ar || rs !== _lastSentState.rs || ohKey !== _lastSentState.oh || sbKey !== _lastSentState.sb || bw !== _lastSentState.bw || bh !== _lastSentState.bh || ea !== _lastSentState.ea || ep !== _lastSentState.ep || eh !== _lastSentState.eh || now - _lastSentState.lastTime > (NET_IDLE_SEND_INTERVAL * 1000);
   if (!changed) return;
   const keyframe = now - _lastSentState.lastFull >= NET_KEYFRAME_INTERVAL;
   if (keyframe) _lastSentState.lastFull = now;
   const prevItem = _lastSentState.item, prevSneak = _lastSentState.sneak, prevMg = _lastSentState.mining, prevSw = _lastSentState.sw, prevAr = _lastSentState.ar, prevRs = _lastSentState.rs, prevOh = _lastSentState.oh, prevSb = _lastSentState.sb;
+  const prevBw = _lastSentState.bw, prevBh = _lastSentState.bh, prevEa = _lastSentState.ea, prevEp = _lastSentState.ep, prevEh = _lastSentState.eh;
   _lastSentState.px = px; _lastSentState.py = py; _lastSentState.pz = pz;
   _lastSentState.yaw = ry; _lastSentState.pitch = rp;
   _lastSentState.hp = hp; _lastSentState.item = item; _lastSentState.sneak = player.sneak;
   _lastSentState.mining = mg; _lastSentState.sw = sw; _lastSentState.ar = arKey; _lastSentState.rs = rs;
   _lastSentState.oh = ohKey; _lastSentState.sb = sbKey;
+  _lastSentState.bw = bw; _lastSentState.bh = bh; _lastSentState.ea = ea; _lastSentState.ep = ep; _lastSentState.eh = eh;
   _lastSentState.lastTime = now;
   netSeqCounter++;
   /* Only send the optional animation/appearance fields when they actually
@@ -54,6 +65,11 @@ function sendLocalState() {
   if (keyframe || arKey !== prevAr) s.ar = { helmet: player.armor.helmet, chest: player.armor.chest, legs: player.armor.legs, boots: player.armor.boots };
   if (keyframe || ohKey !== prevOh) s.oh = ohKey;
   if (keyframe || sbKey !== prevSb) s.sb = sbKey;
+  if (keyframe || bw !== prevBw) s.bw = bw;
+  if (keyframe || bh !== prevBh) s.bh = bh;
+  if (keyframe || ea !== prevEa) s.ea = ea;
+  if (keyframe || ep !== prevEp) s.ep = ep;
+  if (keyframe || eh !== prevEh) s.eh = eh;
   netSend(s);
 }
 /* First-person spectating is intentionally gone: riding a survivor's eyes

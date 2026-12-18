@@ -147,8 +147,10 @@ function handleNetData(data, fromId) {
     }
     case 'mine': {
       if (data.id === NET.myId) break;
-      if (data.x < 0) { if (remoteMine && remoteMine.id === data.id) remoteMine = null; }
-      else { remoteMine = { id: data.id, x: data.x, y: data.y, z: data.z, p: data.p || 0, until: performance.now() + 500 }; }
+      /* Keyed per miner: the crack overlay must not jump between players. The
+         500 ms expiry clears it if the final "stopped mining" packet is lost. */
+      if (data.x < 0) remoteMines.delete(data.id);
+      else remoteMines.set(data.id, { x: data.x, y: data.y, z: data.z, p: data.p || 0, until: performance.now() + 500 });
       break;
     }
     case 'dmg': {

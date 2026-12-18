@@ -127,7 +127,10 @@ window.vbwNetStats = () => ({
   remotes: remotePlayers.map(r => ({
     id: r.id, name: r.name, alive: r.alive, hp: Math.round(r.health * 10) / 10,
     x: Math.round(r.pos.x * 100) / 100, y: Math.round(r.pos.y * 100) / 100, z: Math.round(r.pos.z * 100) / 100,
-    ping: peerPingMs(r.id), stalledMs: Math.round(remoteStallMs(r)), buffered: r.stateBuffer.length
+    ping: peerPingMs(r.id), stalledMs: Math.round(remoteStallMs(r)), buffered: r.stateBuffer.length,
+    bow: r.bowCharging ? Math.round(r.bowCharge * 100) / 100 : 0,
+    eat: r.eating ? Math.round(r.eatProgress * 100) / 100 : 0,
+    mining: !!r.miningActive
   }))
 });
 /* Read-only bot diagnostics: `vbwBotStates()` in the console shows what each

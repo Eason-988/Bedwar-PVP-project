@@ -18,8 +18,10 @@
      vbw        ordered, reliable         -> blocks, damage, chat, items
    ========================================================================== */
 const PEER = new Map();               // peerId -> link
-const PEER_TRIES = new Map();         // peerId -> direct-link attempts this session
-const MAX_PEER_TRIES = 3;
+const PEER_TRIES = new Map();         // peerId -> failed attempts since the last open link
+const PEER_RETRY_AT = new Map();      // peerId -> earliest time for the next attempt
+const PEER_BACKOFF_BASE = 8000;
+const PEER_BACKOFF_MAX = 60000;
 const RTC_SUPPORTED = (typeof RTCPeerConnection !== 'undefined');
 const RTC_CONFIG = {
   iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
@@ -40,31 +42,42 @@ function rtcSignal(peerId, payload, qos) {
   if (!NET.myId || !peerId) return;
   rawPublish(NT('u/' + peerId), stampMsg(Object.assign({ t: 'rtc', to: peerId }, payload)), { qos: qos === undefined ? 1 : qos });
 }
+/* P2P is the latency-critical path, so a failed direct link is never abandoned
+   for the session: it is retried with capped exponential backoff (plus jitter,
+   so both ends do not retry in lockstep) until it opens or the peer leaves.
+   The relay keeps carrying traffic in the meantime, so gameplay never waits. */
+function peerBackoff(tries) {
+  const delay = Math.min(PEER_BACKOFF_MAX, PEER_BACKOFF_BASE * Math.pow(2, Math.max(0, (tries || 1) - 1)));
+  return delay * (0.8 + Math.random() * 0.4);
+}
+function schedulePeerRetry(peerId) {
+  PEER_RETRY_AT.set(peerId, performance.now() + peerBackoff(PEER_TRIES.get(peerId) || 0));
+}
+function clearPeerRetry(peerId) {
+  PEER_RETRY_AT.delete(peerId);
+}
 function closePeerLink(peerId, retry) {
   const link = PEER.get(peerId);
   if (!link) return;
   PEER.delete(peerId);
   link.dead = true;
-  clearTimeout(link.kickTimer); clearTimeout(link.helloTimer); clearTimeout(link.retryTimer); clearTimeout(link.giveUpTimer);
+  clearTimeout(link.kickTimer); clearTimeout(link.helloTimer); clearTimeout(link.giveUpTimer);
   try { if (link.dcRel) link.dcRel.close(); } catch (e) { }
   try { if (link.dcFast) link.dcFast.close(); } catch (e) { }
   try { link.pc.close(); } catch (e) { }
-  const tries = PEER_TRIES.get(peerId) || 0;
-  if (retry && NET.myId && tries < MAX_PEER_TRIES) {
-    link.retryTimer = setTimeout(() => {
-      if (NET.myId && NET.transport === 'mqtt' && NET.players.has(peerId) && !PEER.has(peerId)) ensurePeerLink(peerId);
-    }, 12000 + Math.random() * 8000);
-  }
+  if (!NET.players.has(peerId)) { PEER_TRIES.delete(peerId); clearPeerRetry(peerId); return; }
+  if (retry && NET.myId) schedulePeerRetry(peerId);
 }
-function closeAllPeerLinks() { for (const id of [...PEER.keys()]) closePeerLink(id, false); PEER_TRIES.clear(); }
+function closeAllPeerLinks() { for (const id of [...PEER.keys()]) closePeerLink(id, false); PEER_TRIES.clear(); PEER_RETRY_AT.clear(); }
 
 function attachDataChannel(link, dc, fast) {
   dc.binaryType = 'arraybuffer';
   dc.onopen = () => {
     link.lastRecv = performance.now();
-    /* A working P2P link must reset the retry budget, otherwise a peer that
-       dropped once and reconnected can never be retried after another blip. */
-    if (PEER_TRIES.get(link.id)) PEER_TRIES.set(link.id, 0);
+    /* A working P2P link resets the backoff so a later blip retries quickly
+       instead of inheriting the delay from an old failure streak. */
+    PEER_TRIES.set(link.id, 0);
+    clearPeerRetry(link.id);
     if (!link.openedAt) {
       link.openedAt = performance.now();
       /* Ask for a full state packet right away instead of waiting for the next
@@ -107,7 +120,7 @@ function createPeerLink(peerId) {
     id: peerId, pc, dcRel: null, dcFast: null,
     initiator: String(NET.myId) < String(peerId),
     openedAt: 0, lastRecv: 0, pendingIce: [], candCount: 0,
-    kickTimer: 0, helloTimer: 0, retryTimer: 0, giveUpTimer: 0
+    kickTimer: 0, helloTimer: 0, giveUpTimer: 0
   };
   pc.onicecandidate = e => {
     if (e && e.candidate) {
@@ -142,13 +155,11 @@ function createPeerLink(peerId) {
     }, 2500);
   }
   link.kickTimer = setTimeout(() => { if (!peerLinkOpen(link)) closePeerLink(peerId, true); }, 9000);
-  /* No ICE candidate at all means this machine/browser cannot do P2P (no
-     usable interface, WebRTC blocked). Stop retrying and stay on the relay. */
+  /* No ICE candidate at all usually means no usable interface or WebRTC is
+     blocked, but that can change (network switch, VPN toggled, permissions).
+     Retry later on the normal backoff instead of giving up for the session. */
   link.giveUpTimer = setTimeout(() => {
-    if (!peerLinkOpen(link) && link.candCount === 0) {
-      PEER_TRIES.set(peerId, MAX_PEER_TRIES);
-      closePeerLink(peerId, false);
-    }
+    if (!peerLinkOpen(link) && link.candCount === 0) closePeerLink(peerId, true);
   }, 4500);
   return link;
 }
@@ -157,15 +168,30 @@ function ensurePeerLink(peerId, force) {
   if (!RTC_SUPPORTED || !NET.myId || !peerId || peerId === NET.myId) return null;
   if (!force && !NET.players.has(peerId)) return null;
   if (NET.transport !== 'mqtt' || !relayClient) return null;
-  if ((PEER_TRIES.get(peerId) || 0) >= MAX_PEER_TRIES) return null;
   const cur = PEER.get(peerId);
   if (cur && cur.pc.connectionState !== 'closed' && cur.pc.connectionState !== 'failed') return cur;
   if (cur) closePeerLink(peerId, false);
   PEER_TRIES.set(peerId, (PEER_TRIES.get(peerId) || 0) + 1);
   let link = null;
-  try { link = createPeerLink(peerId); } catch (e) { PEER_TRIES.set(peerId, MAX_PEER_TRIES); return null; }
+  try { link = createPeerLink(peerId); } catch (e) { schedulePeerRetry(peerId); return null; }
   PEER.set(peerId, link);
   return link;
+}
+
+/* Runs every frame from pingTick: keeps a direct link for every player in the
+   room, and re-arms one that was closed or never opened once its backoff has
+   elapsed. Without this, a peer that failed three handshakes stayed on the
+   relay (200-400 ms) for the rest of the match. */
+function maintainPeerLinks(now) {
+  if (!RTC_SUPPORTED || NET.transport !== 'mqtt' || !relayClient) return;
+  for (const pid of NET.players.keys()) {
+    if (pid === NET.myId) continue;
+    const link = PEER.get(pid);
+    const state = link ? link.pc.connectionState : '';
+    if (link && (peerLinkOpen(link) || (state !== 'failed' && state !== 'closed'))) continue;
+    if (now < (PEER_RETRY_AT.get(pid) || 0)) continue;
+    ensurePeerLink(pid);
+  }
 }
 
 function handleRtcSignal(data, src) {

@@ -16,13 +16,6 @@ const botCountEl = document.getElementById('botCount');
 const botDiffEl = document.getElementById('botDiff');
 const soloBotCountEl = document.getElementById('soloBotCount');
 const soloBotDiffEl = document.getElementById('soloBotDiff');
-const relaySelectEl = document.getElementById('relaySelect');
-const relayCustomEl = document.getElementById('relayCustom');
-const relayCustomRowEl = document.getElementById('relayCustomRow');
-if (relaySelectEl && relayCustomRowEl) {
-  const syncRelayRow = () => { relayCustomRowEl.style.display = relaySelectEl.value === 'custom' ? 'flex' : 'none'; };
-  relaySelectEl.addEventListener('change', syncRelayRow); syncRelayRow();
-}
 document.querySelectorAll('#lobbyTabs .tab').forEach(tab => {
   tab.addEventListener('click', () => selectLobbyTab(tab.dataset.tab));
 });
