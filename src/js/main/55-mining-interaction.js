@@ -229,7 +229,10 @@ function updateMining(dt) {
   }
   if (!mineTarget || mineTarget.x !== block.x || mineTarget.y !== block.y || mineTarget.z !== block.z) { mineTarget = { x: block.x, y: block.y, z: block.z }; mineProgress = 0; }
   const t = breakTime(block.id, heldDef());
-  mineProgress += dt / t;
+  /* Miner Fatigue trap slows mining without touching the shared breakTime
+     used by bots and other players. */
+  const tFatigued = player.effects.fatigue > 0 ? t * 2.4 : t;
+  mineProgress += dt / tFatigued;
   if (mineProgress >= 1) {
     if (NET.inLobby) {
       /* Indestructible lounge: the crack animation plays but the block stays. */

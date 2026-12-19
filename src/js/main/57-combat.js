@@ -164,7 +164,11 @@ function attackEntityTarget(hit) {
 
   const profile = getHeldCombatProfile();
   const chargeProgress = getAttackProgress(profile);
-  const charge = getChargeDamageMultiplier(chargeProgress);
+  /* Hypixel Bed Wars runs on 1.8.9: every swing deals full damage (the 10-tick
+     hurt window is the only limiter), a crit only needs a fall, and there is no
+     sweeping attack. The PvP arena keeps the modern 1.9 charge rules. */
+  const legacyCombat = gameMode === 'bedwars';
+  const charge = legacyCombat ? 1 : getChargeDamageMultiplier(chargeProgress);
   player.attackCooldownMax = profile.attackTicks / COMBAT_1_9_CONFIG.TICKS_PER_SECOND;
   player.attackTicksMax = profile.attackTicks;
 
@@ -178,9 +182,9 @@ function attackEntityTarget(hit) {
      already gets the sprint impulse, so the two bonuses never stack. */
   const wTapHit = sprintReset && !sprinting;
   /* Modern Java critical: fully charged, airborne and falling, not
-     sprinting, not on a ladder. */
-  const isCrit = chargeProgress > COMBAT_1_9_CONFIG.crit.minCharge &&
-    !player.onGround && player.vel.y < 0 && !sprinting && !isInLadderBlock(player.pos);
+     sprinting, not on a ladder. 1.8 only requires the fall. */
+  const isCrit = !player.onGround && player.vel.y < 0 && !sprinting && !isInLadderBlock(player.pos) &&
+    (legacyCombat || chargeProgress > COMBAT_1_9_CONFIG.crit.minCharge);
 
   const sharp = (teamUpgrades[PLAYER_TEAM.name] && teamUpgrades[PLAYER_TEAM.name].sharpness) || 0;
   const sharpBonus = (sharp > 0 && profile.def && (profile.def.tool === 'sword' || profile.def.tool === 'axe' || profile.def.tool === 'pickaxe')) ? 1.25 * sharp : 0;
@@ -220,8 +224,11 @@ function attackEntityTarget(hit) {
   }
 
   meleeHitFeedback(rp, hx, hy, hz, damage, isCrit);
-  if (isCrit) showMessage('CRITICAL HIT!', '#ffd966');
-  else performSweepAttack(rp, profile, chargeProgress, sprinting);
+  /* 1.8 has no sweep and no crit banner; 1.9 keeps both. */
+  if (!legacyCombat) {
+    if (isCrit) showMessage('CRITICAL HIT!', '#ffd966');
+    else performSweepAttack(rp, profile, chargeProgress, sprinting);
+  }
   /* A landed sprint hit ends the sprint, forcing the player to W-tap again. */
   if (sprintHit) player.sprint = false;
   return true;

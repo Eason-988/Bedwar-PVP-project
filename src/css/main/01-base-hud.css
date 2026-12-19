@@ -74,6 +74,13 @@
 #skinPanel{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;pointer-events:auto;z-index:12}#skinPanel button{font-family:inherit;font-size:12px;font-weight:bold;letter-spacing:1px;color:#fff;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.35);border-radius:4px;padding:8px 12px;cursor:pointer;text-shadow:1px 1px 0 #000}#skinPanel button:hover{background:rgba(255,255,255,.2);border-color:#fff}#skinPanel button:active{transform:translateY(1px)}#skinInput{display:none}#skinToast{position:absolute;right:14px;bottom:52px;font-size:11px;color:#fff;background:rgba(0,0,0,.5);padding:4px 9px;border-radius:4px;pointer-events:none;text-shadow:1px 1px 0 #000;opacity:0;transition:opacity .3s}#skinToast.show{opacity:1}#bowChargeWrap{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);width:120px;height:8px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.4);border-radius:4px;display:none;overflow:hidden}#bowChargeWrap.show{display:block}#bowChargeFill{height:100%;width:0%;background:linear-gradient(90deg,#c060ff,#ff80ff)}
 #hurtOverlay{position:fixed;inset:0;pointer-events:none;z-index:200;background:radial-gradient(ellipse at center, rgba(255,0,0,0) 32%, rgba(220,0,0,0.10) 60%, rgba(200,0,0,0.72) 100%);opacity:0;transition:opacity .10s ease-out}
 #hurtOverlay.show{opacity:1}
+/* Blindness trap: heavy vignette with a small clear centre, like the vanilla
+   blindness fog. Purely cosmetic - input keeps working. */
+#blindOverlay{position:fixed;inset:0;pointer-events:none;z-index:199;background:radial-gradient(circle at 50% 45%, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.88) 45%, rgba(0,0,0,0.98) 100%);opacity:0;transition:opacity .3s ease-out}
+#blindOverlay.show{opacity:1}
+/* Sidebar match info (time / next event / your stats) above the team rows. */
+#scoreboard .sb-info{color:#d8e2f2}
+#scoreboard .sb-info + .sb-row:not(.sb-info){border-top:1px solid rgba(255,255,255,.14);margin-top:4px;padding-top:4px}
 #lobby{position:fixed;top:var(--app-top);left:var(--app-left);width:var(--app-vw);height:var(--app-vh);z-index:500;background:radial-gradient(circle at 50% 30%,#1b2340,#070a18 70%);display:flex;align-items:center;justify-content:center;flex-direction:column;color:#e6f0ff;font-family:'Courier New',monospace}
 #lobby.hidden{display:none}
 #lobby h1{font-family:'Press Start 2P',monospace;font-size:26px;letter-spacing:4px;color:#7ff5e8;text-shadow:0 0 18px #2ba99a,0 4px 0 #0a3a34;margin:0 0 6px}

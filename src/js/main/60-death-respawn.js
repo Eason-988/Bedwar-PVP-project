@@ -1,13 +1,35 @@
 /* ============================================================================
    22. DEATH / RESPAWN
    ========================================================================== */
-/* Bed Wars keeps your armour on death but drops your hotbar/inventory. Doing
-   this before the respawn teleport means the loot stays where you died. */
+/* Hypixel Bed Wars keeps your armour and your tools when you die, but every
+   tool drops exactly one tier (diamond pickaxe -> gold -> iron -> wooden).
+   Blocks, consumables, swords and the knockback stick are lost. Doing this
+   before the respawn teleport means the loot stays where you died. */
+const TOOL_DOWNGRADE_CHAIN = {
+  pickaxe: ['wood', 'iron', 'gold', 'diamond'],
+  axe: ['wood', 'stone', 'iron', 'diamond']
+};
+function downgradeToolId(id) {
+  const def = ITEMS[id];
+  if (!def || def.kind !== 'tool') return id;
+  const chain = TOOL_DOWNGRADE_CHAIN[def.tool];
+  if (!chain) return id;                       // shears (and anything else) are kept as-is
+  const idx = chain.indexOf(def.material);
+  if (idx <= 0) return id;                     // already the lowest tier
+  return chain[idx - 1] + '_' + def.tool;
+}
 function dropInventoryOnDeath() {
   const dx = player.pos.x, dy = Math.max(BASE_Y + 1.2, player.pos.y + 0.8), dz = player.pos.z;
   let any = false;
   for (let i = 0; i < 36; i++) {
     const s = inv[i]; if (!s) continue;
+    const def = ITEMS[s.id];
+    /* Tools survive death one tier lower (a sword is a weapon, not a tool). */
+    if (def && def.kind === 'tool' && def.tool !== 'sword' && def.tool !== 'stick') {
+      const next = downgradeToolId(s.id);
+      if (next !== s.id) inv[i] = { id: next, count: 1 };
+      continue;
+    }
     inv[i] = null; any = true;
     dropItemLocal(s.id, s.count, dx + (Math.random() - 0.5) * 0.9, dy, dz + (Math.random() - 0.5) * 0.9, null, 1.4);
   }
@@ -16,7 +38,7 @@ function dropInventoryOnDeath() {
     cursorItem = null; any = true;
   }
   selectedSlot = 0;
-  if (any) updateUI();
+  updateUI();
 }
 function ensureRespawnKit() {
   const hasSword = inv.some(s => s && ITEMS[s.id] && ITEMS[s.id].tool === 'sword');
@@ -65,6 +87,7 @@ function respawnPlayer() {
   player.noFallDamageUntil = 0;
   maxFallY = player.pos.y; playerTimeSinceDamage = 0; playerRegenAccum = 0;
   player.effects.speed = 0; player.effects.jump = 0; player.effects.invis = 0;
+  player.effects.slowness = 0; player.effects.blindness = 0; player.effects.fatigue = 0; player.effects.trapImmune = 0;
   updateHealthBar();
 }
 function startRespawnCooldown() {
@@ -81,6 +104,7 @@ function startRespawnCooldown() {
   mining = false; player.eating = false; player.bowCharging = false;
   if (chestOpen) closeChest();
   player.effects.speed = 0; player.effects.jump = 0; player.effects.invis = 0;
+  player.effects.slowness = 0; player.effects.blindness = 0; player.effects.fatigue = 0; player.effects.trapImmune = 0;
   document.getElementById('respawnOverlay').classList.add('show');
   const roHead = document.querySelector('#respawnOverlay h2');
   if (roHead) roHead.textContent = gameMode === 'pvp' ? 'RESPAWNING' : 'SPECTATING';
@@ -103,6 +127,18 @@ function eliminatePlayer() {
   updateInstructionVisibility();
 }
 document.getElementById('respawnBtn').addEventListener('click', () => { returnToLobby(); });
+/* Hypixel-style kill feed line: team-coloured victim and killer, with the
+   FINAL KILL! banner when the victim's bed is gone. */
+function teamHex(name) { const t = TEAMS.find(x => x.name === name); return t ? '#' + t.hex.toString(16).padStart(6, '0') : '#ffffff'; }
+function playerDeathMessage(victimName, victimTeam, killerName, final, cause) {
+  const v = `<b style="color:${teamHex(victimTeam)}">${victimName}</b>`;
+  const banner = final ? '<b style="color:#ff5555">FINAL KILL!</b> ' : '';
+  if (!killerName) return banner + v + (cause === 'void' ? ' fell into the void' : ' died');
+  const kt = teamNameFromPlayerName(killerName);
+  const k = `<b style="color:${teamHex(kt)}">${killerName}</b>`;
+  if (cause === 'void') return banner + v + ' was kicked into the void by ' + k;
+  return banner + v + ' was slain by ' + k;
+}
 function flashHurtOverlay() {
   const ov = document.getElementById('hurtOverlay');
   if (!ov) return;
@@ -194,9 +230,9 @@ function damagePlayer(amount, source, bypassArmor, kb, opts) {
   if (kb && kb.length === 3) applyKnockbackImpulse(kb[0], kb[1], kb[2], 0.40);
   if (player.health <= 0) {
     const killer = getKillerName(player);
-    const msg = killer ? `<b>${NET.myName}</b> was slain by <b>${killer}</b>` : `<b>${NET.myName}</b> died`;
-    addEventMessage(msg, '#ffaaaa');
-    reportLocalDeath(killer, gameMode === 'pvp' ? false : teamBedBroken[PLAYER_TEAM.name]);
+    const final = gameMode === 'pvp' ? false : teamBedBroken[PLAYER_TEAM.name];
+    addEventMessage(playerDeathMessage(NET.myName, PLAYER_TEAM.name, killer, final), '#ffaaaa');
+    reportLocalDeath(killer, final);
     if (gameMode === 'pvp' || !teamBedBroken[PLAYER_TEAM.name]) startRespawnCooldown();
     else eliminatePlayer();
   }

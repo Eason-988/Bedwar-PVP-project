@@ -17,6 +17,10 @@ const teamUpgrades = {}; for (const t of TEAMS) teamUpgrades[t.name] = { sharpne
    purchase message is broadcast and the host also folds the current levels
    into the retained lobby snapshot for late joiners. */
 const teamStats = {}; for (const t of TEAMS) teamStats[t.name] = { kills: 0, deaths: 0, beds: 0, finals: 0 };
+/* The local player's own tally, shown in the sidebar like Hypixel's Bed Wars
+   scoreboard. Reset by resetRoundState(). */
+const myStats = { kills: 0, finals: 0, beds: 0, deaths: 0 };
+function resetMyStats() { myStats.kills = 0; myStats.finals = 0; myStats.beds = 0; myStats.deaths = 0; }
 function teamNameFromPlayerName(name) {
   if (!name) return null;
   if (name === NET.myName) return PLAYER_TEAM.name;
@@ -26,17 +30,20 @@ function teamNameFromPlayerName(name) {
 }
 function recordDeath(victimTeam, killerName, final) {
   if (teamStats[victimTeam]) teamStats[victimTeam].deaths++;
+  if (victimTeam === PLAYER_TEAM.name) myStats.deaths++;
   const kt = teamNameFromPlayerName(killerName);
   if (kt && kt !== victimTeam && teamStats[kt]) {
     teamStats[kt].kills++;
     if (final) teamStats[kt].finals++;
   }
+  if (killerName && killerName === NET.myName) { myStats.kills++; if (final) myStats.finals++; }
   updateScoreboard();
   updateStatusBar();
   if (NET.mode === 'host') publishLobbyStateSoon();
 }
 function recordBedBreak(byTeam, victimTeam) {
   if (teamStats[byTeam]) teamStats[byTeam].beds++;
+  if (byTeam === PLAYER_TEAM.name) myStats.beds++;
   updateScoreboard();
 }
 function reportLocalDeath(killerName, final) {
@@ -48,7 +55,8 @@ let _lastScoreboardHTML = '';
 function updateScoreboard() {
   const el = document.getElementById('scoreboard');
   if (!el) return;
-  let html = '<div class="sb-title">SCOREBOARD</div>';
+  let html = '<div class="sb-title">BED WARS</div>';
+  if (typeof matchInfoHTML === 'function') html += matchInfoHTML();
   const order = typeof orderedTeamsByStanding === 'function' ? orderedTeamsByStanding() : TEAMS;
   for (const team of order) {
     const s = teamStats[team.name] || { kills: 0, deaths: 0, beds: 0, finals: 0 };

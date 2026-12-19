@@ -91,6 +91,11 @@ function updateEffectDisplay(dt) {
   if (player.effects.speed > 0) { html += `<span style="color:#60d0ff">SPEED ${Math.ceil(player.effects.speed)}s</span>`; has = true; }
   if (player.effects.jump > 0) { html += `<span style="color:#60ff80">JUMP ${Math.ceil(player.effects.jump)}s</span>`; has = true; }
   if (player.effects.invis > 0) { html += `<span style="color:#c060ff">INVIS ${Math.ceil(player.effects.invis)}s</span>`; has = true; }
+  if (player.effects.slowness > 0) { html += `<span style="color:#8fa8cf">SLOW ${Math.ceil(player.effects.slowness)}s</span>`; has = true; }
+  if (player.effects.fatigue > 0) { html += `<span style="color:#b8a06a">FATIGUE ${Math.ceil(player.effects.fatigue)}s</span>`; has = true; }
+  if (player.effects.trapImmune > 0) { html += `<span style="color:#f0f0f0">TRAP IMMUNE ${Math.ceil(player.effects.trapImmune)}s</span>`; has = true; }
+  const blindEl = document.getElementById('blindOverlay');
+  if (blindEl) blindEl.classList.toggle('show', player.effects.blindness > 0);
   if (player.absorptionTimer > 0) { html += `<span style="color:#ffd966">ABSORB ${Math.ceil(player.absorptionTimer)}s</span>`; has = true; }
   if (player.regenTimer > 0) { html += `<span style="color:#ff9ad0">REGEN ${Math.ceil(player.regenTimer)}s</span>`; has = true; }
   if (player.spawnProtection > 0) { html += `<span style="color:#7ff5e8">SHIELD ${Math.ceil(player.spawnProtection)}s</span>`; has = true; }

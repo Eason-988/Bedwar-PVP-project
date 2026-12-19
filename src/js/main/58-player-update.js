@@ -346,7 +346,7 @@ function updatePlayer(dt) {
   if (player.knockbackTime > 0) player.knockbackTime = Math.max(0, player.knockbackTime - dt);
   if (player.invulnerableTime > 0) player.invulnerableTime = Math.max(0, player.invulnerableTime - dt);
   if (player.hurtTimer > 0) player.hurtTimer = Math.max(0, player.hurtTimer - dt);
-  for (const k of ['speed', 'jump', 'invis']) { if (player.effects[k] > 0) player.effects[k] = Math.max(0, player.effects[k] - dt); }
+  for (const k of ['speed', 'jump', 'invis', 'slowness', 'blindness', 'fatigue', 'trapImmune']) { if (player.effects[k] > 0) player.effects[k] = Math.max(0, player.effects[k] - dt); }
   /* Opening a menu stops WASD/jump input but never freezes the body: gravity,
      momentum and knockback keep running exactly like vanilla Minecraft, so a
      player who opens the inventory mid-air still falls. */
@@ -387,6 +387,9 @@ function updatePlayer(dt) {
   let speed = wantSneak ? 1.35 : (wantSprint ? PVP_FEEL.sprintSpeed : 4.3);
   if (player.eating || player.bowCharging) speed *= 0.4;
   if (player.effects.speed > 0) speed *= 1.4;
+  /* Trap effects: Slowness and Blindness both slow you down (Hypixel's
+     "It's a Trap!"), while Jump Boost only raises the jump. */
+  if (player.effects.slowness > 0) speed *= 0.45;
   const tvx = wx * speed, tvz = wz * speed;
   const hasInput = len > 0;
   const onIce = player.onGround && isOnSlippery(player.pos);
@@ -450,8 +453,7 @@ function updatePlayer(dt) {
       return;
     }
     const killer = getKillerName(player);
-    const msg = killer ? `<b>${NET.myName}</b> was kicked into the void by <b>${killer}</b>` : `<b>${NET.myName}</b> fell into the void`;
-    addEventMessage(msg, '#ff8888');
+    addEventMessage(playerDeathMessage(NET.myName, PLAYER_TEAM.name, killer, gameMode === 'pvp' ? false : teamBedBroken[PLAYER_TEAM.name], 'void'), '#ff8888');
     reportLocalDeath(killer, gameMode === 'pvp' ? false : teamBedBroken[PLAYER_TEAM.name]);
     if (gameMode === 'pvp' || !teamBedBroken[PLAYER_TEAM.name]) startRespawnCooldown();
     else eliminatePlayer();

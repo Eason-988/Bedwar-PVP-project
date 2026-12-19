@@ -25,6 +25,8 @@ const offhandSlotEl = document.getElementById('offhandSlot');
 /* Crosshair attack indicator: width is the 1.9 charge, the marker sits at the
    0.9 critical-hit threshold and the bar turns green once a crit is possible. */
 function updateCooldownMeter(charge) {
+  /* Hypixel (1.8.9) has no attack indicator; the arena keeps the 1.9 meter. */
+  if (gameMode === 'bedwars') { cooldownBarEl.classList.remove('show', 'ready'); return; }
   const c = clamp(charge, 0, 1);
   if (c >= 0.999) { cooldownBarEl.classList.remove('show', 'ready'); return; }
   cooldownFillEl.style.width = (c * 100).toFixed(1) + '%';

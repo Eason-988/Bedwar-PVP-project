@@ -106,6 +106,19 @@ document.getElementById('invClose').addEventListener('click', () => { if (invOpe
 function addItemStack(stack) {
   const def = ITEMS[stack.id]; if (!def) return stack.count;
   const max = def.stack; let count = stack.count;
+  /* Hypixel hotbar rule: a tool or sword upgrades in place - buying an iron
+     pickaxe replaces your wooden one instead of filling the hotbar with
+     duplicates. Shears and the knockback stick are separate items. */
+  if (def.kind === 'tool' && def.tool !== 'stick') {
+    for (let i = 0; i < 36; i++) {
+      const s = inv[i];
+      if (!s) continue;
+      const sd = ITEMS[s.id];
+      if (!sd || sd.kind !== 'tool' || sd.tool !== def.tool) continue;
+      inv[i] = { id: stack.id, count: 1 };
+      return 0;
+    }
+  }
   for (let i = 0; i < 36 && count > 0; i++) { const s = inv[i]; if (s && s.id === stack.id && s.count < max) { const m = Math.min(max - s.count, count); s.count += m; count -= m; } }
   for (let i = 0; i < 36 && count > 0; i++) { if (!inv[i]) { const m = Math.min(max, count); const st = { id: stack.id, count: m }; if (typeof stack.durability === 'number') st.durability = stack.durability; inv[i] = st; count -= m; } }
   return count;

@@ -90,7 +90,8 @@ function updateGenerators(dt) {
           const t = gen.cooldown;
           const accumStr = gen.accumulated > 0 ? ` [${gen.accumulated}]` : '';
           const txt = t <= 0 ? 'READY' : t.toFixed(1) + 's';
-          const full = gen.type.toUpperCase() + ' - ' + txt + accumStr;
+          const tierStr = gen.tier > 1 ? ' ' + ['', 'I', 'II', 'III'][gen.tier] : '';
+          const full = gen.type.toUpperCase() + tierStr + ' - ' + txt + accumStr;
           if (gen._lastText !== full) { gen.labelEl.textContent = full; gen._lastText = full; }
         }
       }

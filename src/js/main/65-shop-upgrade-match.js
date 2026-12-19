@@ -50,7 +50,7 @@ const SHOP_CATS = [
     items: [
       { giveId: 'stone_sword', giveCount: 1, costId: 'iron_ingot', costCount: 10, desc: 'A reliable upgrade from your wooden sword.' },
       { giveId: 'iron_sword', giveCount: 1, costId: 'gold_ingot', costCount: 7, desc: 'Iron sword. Harder hits for the mid game.' },
-      { giveId: 'diamond_sword', giveCount: 1, costId: 'emerald', costCount: 4, desc: 'Diamond sword. The strongest blade in the shop.' },
+      { giveId: 'diamond_sword', giveCount: 1, costId: 'emerald', costCount: 3, desc: 'Diamond sword. The strongest blade in the shop.' },
       { giveId: 'knockback_stick', giveCount: 1, costId: 'gold_ingot', costCount: 5, desc: 'Knockback I. Send enemies flying off the edge.' }
     ]
   },
@@ -92,7 +92,7 @@ const SHOP_CATS = [
       { giveId: 'potion_jump', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Jump boost potion (30s). Leap onto enemy islands.' },
       { giveId: 'potion_invis', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Invisibility potion (20s). Sneak past defenders.' },
       { giveId: 'golden_apple', giveCount: 1, costId: 'gold_ingot', costCount: 3, desc: 'Golden Apple. Heals 4 HP, shields 4 more with Absorption (2 min) and adds Regeneration II (5s).' },
-      { giveId: 'magic_milk', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'Magic Milk. Instantly clears your potion effects.' }
+      { giveId: 'magic_milk', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'Magic Milk. Enemy traps ignore you for 30 seconds.' }
     ]
   },
   {
@@ -102,11 +102,33 @@ const SHOP_CATS = [
       { giveId: 'b24', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'TNT. Light the fuse and blow a hole in their defence.' },
       { giveId: 'ender_pearl', giveCount: 1, costId: 'emerald', costCount: 4, desc: 'Ender pearl. Teleport straight to your target.' },
       { giveId: 'snowball', giveCount: 8, costId: 'iron_ingot', costCount: 12, desc: 'Eight snowballs. Knock enemies off bridges.' },
-      { giveId: 'bridge_egg', giveCount: 1, costId: 'emerald', costCount: 1, desc: 'Bridge Egg. Throws a wool bridge along its path.' }
+      { giveId: 'bridge_egg', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Bridge Egg. Throws a wool bridge along its path.' }
     ]
   }
 ];
 function getEntryGiveId(entry) { return entry.dynamicWool ? getPlayerWoolId() : entry.giveId; }
+/* Hypixel-style Quick Buy tab: the items players rebuy all game, one click
+   away. Entries are references to the real shop entries, so prices, stock
+   checks and purchase logic stay in one place. */
+function shopEntryByGiveId(id) {
+  for (const c of SHOP_CATS) for (const it of c.items) if (it.giveId === id) return it;
+  return null;
+}
+(function buildQuickBuy() {
+  const blocks = SHOP_CATS[0].items;
+  const picks = [
+    blocks[0],                        // team wool
+    shopEntryByGiveId('b7'),          // oak wood
+    shopEntryByGiveId('stone_sword'),
+    shopEntryByGiveId('iron_sword'),
+    shopEntryByGiveId('iron_pickaxe'),
+    shopEntryByGiveId('golden_apple'),
+    shopEntryByGiveId('fireball'),
+    shopEntryByGiveId('b24'),         // TNT
+    shopEntryByGiveId('potion_speed')
+  ].filter(Boolean);
+  SHOP_CATS.unshift({ key: 'quick', name: 'Quick Buy', icon: 'iron_sword', items: picks });
+})();
 function getEntryIconId(entry) { return entry.armorSet ? entry.armorSet + '_chest' : getEntryGiveId(entry); }
 function getEntryName(entry) { return entry.armorSet ? (cap(entry.armorSet) + ' Armor') : ITEMS[getEntryGiveId(entry)].name; }
 function getEntryCount(entry) { return entry.armorSet ? 4 : entry.giveCount; }
@@ -259,7 +281,7 @@ const UPGRADE_DEFS = [
   { key: 'sharpness', name: 'Sharpened Swords', icon: 'iron_sword', max: 1, costs: [4], tiers: ['Sharpness I'], desc: 'Your team\'s swords gain Sharpness I (+1.25 damage).' },
   { key: 'protection', name: 'Reinforced Armor', icon: 'iron_chest', max: 4, costs: [2, 4, 8, 16], tiers: ['Protection I', 'Protection II', 'Protection III', 'Protection IV'], desc: 'All damage taken by your team is reduced by 4% per tier.' },
   { key: 'haste', name: 'Maniac Miner', icon: 'gold_pickaxe', max: 2, costs: [2, 4], tiers: ['Haste I', 'Haste II'], desc: 'Your team mines blocks 20% faster per tier.' },
-  { key: 'healPool', name: 'Heal Pool', icon: 'team_heal_pool', max: 1, costs: [2], tiers: ['Regeneration'], desc: 'Regenerate health while you stay near your own base island.' },
+  { key: 'healPool', name: 'Heal Pool', icon: 'team_heal_pool', max: 1, costs: [3], tiers: ['Regeneration'], desc: 'Regenerate health while you stay near your own base island.' },
   { key: 'ironForge', name: 'Iron Forge', icon: 'team_iron_forge', max: 4, costs: [2, 4, 6, 8], tiers: ['+50% speed', '+100% speed', '+150% speed', '+200% speed'], desc: 'Your team\'s iron and gold generators run faster.' }
 ];
 /* New upgrade keys must exist on every team object: applyTeamUpgrade ignores

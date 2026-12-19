@@ -8,9 +8,9 @@
    52-arrows-throwables.js (each marker's value is its duration in seconds).
    Vanilla: Absorption I for 2 minutes + Regeneration II for 5 seconds. */
 ITEMS['golden_apple'] = { id: 'golden_apple', name: 'Golden Apple', tile: T.golden_apple, stack: 16, kind: 'consumable', heal: 4, effects: { absorption: 120, regen: 5 } };
-/* Magic Milk: the `milk` marker is consumed by the same tick, which clears
-   speed / jump / invisibility. */
-ITEMS['magic_milk'] = { id: 'magic_milk', name: 'Magic Milk', tile: T.magic_milk, stack: 1, kind: 'consumable', effect: 'milk', effectDuration: 1 };
+/* Magic Milk: makes you immune to enemy traps for 30 seconds (the `trapImmune`
+   marker is ticked down in 58-player-update.js and read by the trap trigger). */
+ITEMS['magic_milk'] = { id: 'magic_milk', name: 'Magic Milk', tile: T.magic_milk, stack: 1, kind: 'consumable', effect: 'trapImmune', effectDuration: 30 };
 ITEMS['bridge_egg'] = { id: 'bridge_egg', name: 'Bridge Egg', tile: T.bridge_egg, stack: 16, kind: 'throwable', throwType: 'bridge_egg' };
 ITEMS['snowball'] = { id: 'snowball', name: 'Snowball', tile: T.snowball, stack: 16, kind: 'throwable', throwType: 'snowball' };
 /* Team-upgrade icons: never sold or given, but the upgrade UI resolves its

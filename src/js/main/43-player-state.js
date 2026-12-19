@@ -20,7 +20,7 @@ const player = {
      invulnerability, otherwise hiding the tab becomes a free damage shield. */
   invulnerableUntil: 0, spawnProtectUntil: 0,
   fallDistance: 0, respawnCooldown: 0, respawning: false, lastDamageSource: null, lastDamageTime: 0, hurtTime: 0,
-  bowCharging: false, bowCharge: 0, bowHand: 'main', effects: { speed: 0, jump: 0, invis: 0 },
+  bowCharging: false, bowCharge: 0, bowHand: 'main', effects: { speed: 0, jump: 0, invis: 0, slowness: 0, blindness: 0, fatigue: 0, trapImmune: 0 },
   spectator: false,
   spectatorPos: new THREE.Vector3(), spectatorYaw: 0, spectatorPitch: 0,
   /* Inspection camera: 'free' flies, 'third' orbits behind a target. F5
