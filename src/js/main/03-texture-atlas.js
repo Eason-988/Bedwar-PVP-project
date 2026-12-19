@@ -286,13 +286,24 @@ const BOW_COLORS = { w: '#7a5a34', l: '#b8925c', s: '#c8c8d8' };
 function buildBowTileData(tile, powerLevel) {
   const ox = (tile % TPR) * TS, oy = Math.floor(tile / TPR) * TS;
   const pixels = [];
+  let sTop = null, sBot = null;
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
     const ch = BOW_SPRITE[y][x];
+    if (ch === 's') {
+      /* The 2D icon keeps its string (vanilla's hotbar bow shows it); the 3D
+         meshes skip these pixels and stretch a live line instead. */
+      if (!sTop) sTop = [x, y]; sBot = [x, y];
+      actx.fillStyle = BOW_COLORS.s; actx.fillRect(ox + x, oy + y, 1, 1);
+      continue;
+    }
     const c = BOW_COLORS[ch];
     if (!c) continue;
     actx.fillStyle = c; actx.fillRect(ox + x, oy + y, 1, 1);
     pixels.push([x, y, c]);
   }
+  /* The static string pixels are replaced by a live, deformable string; keep
+     their endpoints so the mesh can anchor it to the real limb tips. */
+  if (sTop) { pixels.stringTop = sTop; pixels.stringBottom = sBot; }
   if (powerLevel >= 2) { pixels.push([4, 10, '#ffd966']); pixels.push([9, 5, '#ffd966']); pixels.push([7, 8, '#ffe9a0']); }
   else if (powerLevel === 1) { pixels.push([5, 10, '#c060ff']); pixels.push([8, 5, '#c060ff']); }
   toolPixelData[tile] = pixels;

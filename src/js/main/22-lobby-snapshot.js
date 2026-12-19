@@ -5,12 +5,12 @@ function publishLobbyStateSoon() {
   setTimeout(() => { _lobbyPublishQueued = false; publishLobbyState(); }, 120);
 }
 function publishLobbyState() {
-  if (NET.mode !== 'host' || !NET.myId) return;
+  if (NET.mode !== 'host' || !NET.myId || NET._hostChecking) return;
   const players = [];
   for (const [pid, p] of NET.players) players.push({ id: pid, name: p.name, slim: !!p.slim, isHost: !!p.isHost });
   const payload = {
     t: 'lobby', hostId: NET.myId, hostName: NET.myName, players,
-    teams: NET.teamsTaken, started: NET.started,
+    teams: NET.teamsTaken, started: NET.started, ms: NET.matchSerial || 0,
     beds: Object.assign({}, teamBedBroken),
     upgrades: JSON.parse(JSON.stringify(teamUpgrades)),
     stats: JSON.parse(JSON.stringify(teamStats)),
@@ -97,16 +97,23 @@ function handleLobbyState(d) {
   if (d.started && !NET.started) {
     /* Only players already inside this room's lounge may enter an ongoing
        match. A fresh join while started:true is refused (the world on the
-       joining side was never built and would crash). */
-    if (NET.awaitingNextMatch) { /* returned early: wait for the host to reset */ }
-    else if (NET.inLobby) startClientGame(d.seed, d.map, d.mode, d.cdEnd);
-    else {
+       joining side was never built and would crash). `ms` distinguishes a
+       fresh start from a stale retained started:true snapshot from the
+       previous match after everyone returned to the lobby. */
+    const ms = d.ms || 0;
+    const staleReturn = NET.awaitingNextMatch && (!ms || ms <= (NET.matchSerial || 0));
+    if (!NET.inLobby) {
       NET.joinRejected = true;
       setLobbyStatus('That match has already started. You can join again when the host returns to the lobby.');
+    } else if (!staleReturn) {
+      if (ms) NET.matchSerial = ms;
+      NET.awaitingNextMatch = false;
+      startClientGame(d.seed, d.map, d.mode, d.cdEnd);
     }
   } else if (!d.started) {
     NET.awaitingNextMatch = false;
     NET.joinRejected = false;
+    if (d.ms && d.ms > (NET.matchSerial || 0)) NET.matchSerial = d.ms;
     /* Fallback when the explicit lobby-return message was missed. */
     if (NET.started) returnToLobby({ remote: true });
     else {

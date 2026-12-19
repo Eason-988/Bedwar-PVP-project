@@ -103,6 +103,11 @@ function resetNetSession() {
   NET.lastLobbyState = null;
   NET.localTeamName = null;
   NET.hostId = null;
+  NET.hostPresentAt = 0;
+  NET.matchSerial = 0;
+  NET._otherHostId = null; NET._otherHostAt = 0; NET._hostChecking = false;
+  NET._hostElectionRounds = 0; NET._relayLost = false;
+  if (typeof cancelHostElection === 'function') cancelHostElection();
   NET.connected = false;
   NET.solo = false;
   NET.botCount = 0;
@@ -217,13 +222,14 @@ function startGameAsHost() {
   player.eliminated = false; player.spectator = false; player.respawning = false; player.respawnCooldown = 0;
   player.health = player.maxHealth;
   if (gameMode === 'pvp') givePvpLoadout(); else ensureRespawnKit();
-  netSend({ t: 'start', seed: WORLD_SEED, map: currentMapKey, mode: gameMode, cdEnd });
+  NET.matchSerial = (NET.matchSerial || 0) + 1;
+  netSend({ t: 'start', seed: WORLD_SEED, map: currentMapKey, mode: gameMode, cdEnd, ms: NET.matchSerial });
+  beginMatchCountdown(cdEnd, () => releaseMatchCountdown());
   publishLobbyState();
   appendChat('[System]', 'Game starting on ' + matchLabel() + '!', '#ffd966');
   requestGamePointerLock();
   updateInstructionVisibility();
   updateStatusBar(); rebuildShopForTeam();
-  beginMatchCountdown(cdEnd, () => releaseMatchCountdown());
 }
 function hostBeginMatch() {
   if (NET.mode !== 'host') { setLobbyStatus('Create a room first, then start the match.'); return; }

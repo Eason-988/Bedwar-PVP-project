@@ -41,7 +41,10 @@ const MQTT_CDNS = [
 const NET = {
   mode: 'idle',                 // 'idle' | 'host' | 'client'
   transport: 'none',            // 'mqtt' | 'local' | 'offline' | 'none'
-  myId: null, roomCode: null, hostId: null,
+  myId: null, roomCode: null, hostId: null, hostPresentAt: 0,
+  matchSerial: 0,               // increments per match start so missed starts can be recovered
+  _otherHostId: null, _otherHostAt: 0, _hostChecking: false,
+  _hostElectionRounds: 0, _relayLost: false,
   players: new Map(),           // id -> { name, skin, slim, team, isHost }
   skins: new Map(),             // id -> { skin, slim }
   myName: 'Player', mySkin: null, mySlim: false,
@@ -228,6 +231,7 @@ function netQoSFor(msg) {
      they never wait for an acknowledgement. Durable events stay QoS 1. */
   return (msg.t === 'st' || msg.t === 'mine' || msg.t === 'pi' || msg.t === 'po') ? 0 : 1;
 }
+const NET_ALWAYS_RELAY = { start: 1, 'lobby-return': 1, end: 1, who: 1 };
 function netSend(msg, opts) {
   if (!msg || !msg.t || !NET.myId || NET.mode === 'idle') return;
   /* Solo matches have no relay at all. Queueing publishes only to have
@@ -237,8 +241,10 @@ function netSend(msg, opts) {
   stampMsg(msg);
   /* Prefer the direct WebRTC channel; fall back to the relay only for peers
      that have not (or cannot) connect P2P. Duplicate copies are harmless:
-     handleNetData drops them by message id. */
-  let overRelay = NET.players.size <= 1;
+     handleNetData drops them by message id. Match-control messages are ALSO
+     copied over the relay because a half-open P2P link can swallow a start
+     or lobby-return packet without reporting an error. */
+  let overRelay = NET.players.size <= 1 || !!NET_ALWAYS_RELAY[msg.t];
   for (const pid of NET.players.keys()) {
     if (pid === NET.myId) continue;
     if (!dcSend(PEER.get(pid), msg)) overRelay = true;
@@ -250,7 +256,12 @@ function netSendTo(id, msg, opts) {
   if (!msg || !msg.t || !id || !NET.myId || id === NET.myId) return;
   stampMsg(msg);
   if (dcSend(PEER.get(id), msg)) return;
-  enqueuePublish(NT('u/' + id), msg, (opts && opts.qos !== undefined) ? opts.qos : netQoSFor(msg));
+  const qos = (opts && opts.qos !== undefined) ? opts.qos : netQoSFor(msg);
+  /* Latency probes must measure the broker, not our own 30 ms batch timer.
+     They are tiny QoS 0 packets, so publishing them immediately is cheap and
+     keeps the RTT honest. */
+  if (msg.t === 'pi' || msg.t === 'po') { rawPublish(NT('u/' + id), msg, { qos }); return; }
+  enqueuePublish(NT('u/' + id), msg, qos);
 }
 /* Kept as a named no-op so stale call sites cannot crash; the broker already
    fans every broadcast out to all subscribers, so relaying is unnecessary. */

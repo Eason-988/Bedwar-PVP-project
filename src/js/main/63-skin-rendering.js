@@ -100,7 +100,100 @@ const skinResetEl = document.getElementById('skinResetBtn');
 if (skinResetEl) skinResetEl.addEventListener('click', () => { try { localStorage.removeItem('vbw_skin'); } catch (err) { } setPlayerSkin(null, false, null); NET.mySkin = null; NET.mySlim = false; publishMySkin(); showMessage('Skin reset', '#ffcc44'); showSkinToast('Default skin restored'); });
 (function restoreSavedSkin() { let data = null; try { data = localStorage.getItem('vbw_skin'); } catch (err) { } if (!data) return; const img = new Image(); img.onload = () => { try { const res = skinFromImage(img); NET.mySkin = res.dataURL; NET.mySlim = res.slim; setPlayerSkin(res.tex, res.slim, null); } catch (err) { } }; img.src = data; })();
 
+/* ---- Second first-person arm (bow draw) -----------------------------------
+   Vanilla's first-person draw uses the *free* arm: the bow hand stays on its
+   side of the screen while the other hand comes up from the opposite bottom
+   corner and grabs the string tip. The arm is rebuilt per side so it wears the
+   correct left/right skin texture - mirroring the item arm (as this rig did
+   before) put two right arms on screen and read as duplicated hands. */
+let fpDrawGroup = null, fpDrawKey = '';
+/* Elbows sit well off-screen and deep, so only a slim stretch of the arm is
+   ever on screen - the same read as vanilla's corner-anchored draw hand. */
+const DRAW_ARM_ANCHOR = {
+  left: new THREE.Vector3(-0.78, -0.78, -0.55),
+  right: new THREE.Vector3(0.78, -0.78, -0.55)
+};
+function ensureFpDrawArm(side) {
+  if (!fpArm) return null;
+  const key = fpArmKey + '|' + side;
+  if (fpDrawGroup && fpDrawKey === key) return fpDrawGroup;
+  if (fpDrawGroup) {
+    camera.remove(fpDrawGroup);
+    fpDrawGroup.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+    if (fpDrawGroup.userData.ownMat) fpDrawGroup.userData.ownMat.dispose();
+    fpDrawGroup = null;
+  }
+  fpDrawKey = key;
+  const slim = currentSkinSlim;
+  const layout = side === 'left' ? (slim ? SKIN_LAYOUTS_SLIM.leftArm : SKIN_LAYOUTS.leftArm)
+    : (slim ? SKIN_LAYOUTS_SLIM.rightArm : SKIN_LAYOUTS.rightArm);
+  const sleeveLayout = side === 'left' ? (slim ? SKIN_LAYOUTS_SLIM.leftSleeve : SKIN_LAYOUTS.leftSleeve)
+    : (slim ? SKIN_LAYOUTS_SLIM.rightSleeve : SKIN_LAYOUTS.rightSleeve);
+  const w = slim ? FP_ARM_W_CLASSIC * 0.75 : FP_ARM_W_CLASSIC;
+  const g = new THREE.Group();
+  let mat = fpArmMat, ownMat = false;
+  if (currentSkinTex) {
+    mat = new THREE.MeshStandardMaterial({ map: currentSkinTex, alphaTest: 0.5, side: THREE.FrontSide, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.5 });
+    ownMat = true;
+  }
+  const geo = new THREE.BoxGeometry(w, FP_ARM_LEN, FP_ARM_D);
+  if (currentSkinTex) applySkinUVsToBox(geo, layout, SKIN_TEX_W, SKIN_TEX_H);
+  const arm = new THREE.Mesh(geo, mat);
+  arm.rotation.x = Math.PI / 2;
+  arm.position.set(0, 0, 0.18);
+  g.add(arm);
+  if (currentSkinTex) {
+    const e = 0.008;
+    const sgeo = new THREE.BoxGeometry(w + e * 2, FP_ARM_LEN + e * 2, FP_ARM_D + e * 2);
+    applySkinUVsToBox(sgeo, sleeveLayout, SKIN_TEX_W, SKIN_TEX_H);
+    const sleeve = new THREE.Mesh(sgeo, mat);
+    sleeve.rotation.x = Math.PI / 2;
+    sleeve.position.set(0, 0, 0.18);
+    g.add(sleeve);
+  }
+  g.visible = false;
+  g.userData.ownMat = ownMat;
+  camera.add(g);
+  fpDrawGroup = g;
+  return g;
+}
+const _drawDir = new THREE.Vector3(), _drawNock = new THREE.Vector3(), _drawAxis = new THREE.Vector3(0, 0, 1);
+function updateFpDrawArm(nockWorld, side) {
+  const g = ensureFpDrawArm(side);
+  if (!g) return;
+  g.visible = true;
+  camera.updateWorldMatrix(true, false);
+  _drawNock.copy(nockWorld); camera.worldToLocal(_drawNock);
+  _drawDir.copy(_drawNock).sub(DRAW_ARM_ANCHOR[side]);
+  const len = Math.max(0.001, _drawDir.length());
+  /* Stretch the arm so it spans from its off-screen shoulder anchor all the
+     way to the nock, like vanilla's full-length first-person arm. */
+  const sc = clamp(len / (FP_ARM_LEN * 0.91), 1.0, 2.9);
+  _drawDir.multiplyScalar(1 / len);
+  g.quaternion.setFromUnitVectors(_drawAxis, _drawDir);
+  /* The arm mesh runs elbow -> hand along local +Z; park the hand end on the nock.
+     Only the length is stretched: scaling the whole arm made it as wide as it was
+     long and it covered half the screen. */
+  g.position.copy(_drawNock).addScaledVector(_drawDir, -FP_ARM_LEN * 0.91 * sc);
+  g.scale.set(1, 1, sc);
+}
+/* ---- First-person bow pose --------------------------------------------------
+   While charging, the bow is re-aimed by driving itemHolder (or the off-hand
+   group) with an explicit camera-space frame, so the numbers below always mean
+   the same thing on screen no matter how the arm itself is rotated:
+   - shooting axis (bow local -X) points forward, slightly across the view;
+   - string side (bow local +X, toward the archer) faces the player;
+   - top limb (bow local +Y) tips gently inward like the vanilla hold.
+   fpBowBlend eases the raise from the normal item hold into the aim pose. */
+let fpBowBlend = 0;
+const FP_BOW_SHOULDER = new THREE.Vector3(0.66, -0.72, -0.46);
+const _fpBowShoot = new THREE.Vector3(), _fpBowUpT = new THREE.Vector3();
+const _fpBowX = new THREE.Vector3(), _fpBowZ = new THREE.Vector3();
+const _fpBowPos = new THREE.Vector3(), _fpBowM = new THREE.Matrix4();
+const _fpBowQ = new THREE.Quaternion(), _fpQ1 = new THREE.Quaternion(), _fpQ2 = new THREE.Quaternion();
+const _fpV1 = new THREE.Vector3(), _fpV2 = new THREE.Vector3();
 function updateArm(dt) {
+  if (fpDrawGroup && (!player.bowCharging || camMode !== 0)) fpDrawGroup.visible = false;
   updateItemMesh();
   setFPArm(currentSkinTex, currentSkinSlim);
   updateOffhandModel();
@@ -142,19 +235,79 @@ function updateArm(dt) {
     return;
   }
   if (player.bowCharging && camMode === 0) {
-    /* The bow is pushed out in front of the arm and drawn slightly toward the
-       face as the charge builds; the arm itself stays in its natural
-       foreshortened pose so the bow, not a wall of forearm, fills the view. */
+    /* Vanilla first-person draw: the bow rises to the aim pose in front of the
+       player, the string stretches toward the eye with the eased charge, an
+       arrow is nocked on it, and the free arm reaches across from the opposite
+       bottom corner to grab the string tip. */
     const c = clamp(player.bowCharge, 0, 1);
-    armGroup.position.set(ARM_BASE_POS.x - 0.04 * c + bobX, ARM_BASE_POS.y + bobY, ARM_BASE_POS.z);
-    armGroup.rotation.set(0.10 + 0.08 * c, -0.35, 0.20 - 0.05 * c);
-    /* An off-hand bow is drawn by the off-hand overlay; only move the main
-       item when the bow is actually in the main hand. */
-    if (player.bowHand !== 'off') {
-      itemHolder.position.set(-0.35 + 0.02 * c, 0.16 + 0.01 * c, -0.60 + 0.10 * c);
-      itemHolder.rotation.set(-0.10 + 0.05 * c, 0.35, -0.35 + 0.10 * c);
+    const ce = c * c * (3 - 2 * c);
+    const off = player.bowHand === 'off';
+    const bowMesh = off ? fpOffhandMesh : currentItemMesh;
+    fpBowBlend = Math.min(1, fpBowBlend + dt * 9);
+    const b = fpBowBlend;
+    const mir = off ? -1 : 1;
+    _fpBowPos.set(0.13 * mir, -0.07, -0.74);
+    /* Aim frame in camera space (see the block comment above). The shooting
+       axis converges from the bow hand toward the crosshair, so the nocked
+       arrow reads as aiming at the center of the screen. */
+    _fpBowShoot.set(-_fpBowPos.x * 0.4, -_fpBowPos.y * 0.8, -1).normalize();
+    _fpBowUpT.set(-0.30 * mir, 0.95, -0.05).normalize();
+    _fpBowX.copy(_fpBowShoot).multiplyScalar(-1);
+    _fpBowZ.crossVectors(_fpBowX, _fpBowUpT).normalize();
+    _fpBowUpT.crossVectors(_fpBowZ, _fpBowX).normalize();
+    _fpBowM.makeBasis(_fpBowX, _fpBowUpT, _fpBowZ);
+    _fpBowQ.setFromRotationMatrix(_fpBowM);
+    if (off) {
+      /* Off-hand bow: it rises into the left half of the screen; the main arm
+         keeps its normal pose (only the bow hand is re-aimed). */
+      offhandGroup.quaternion.identity().slerp(_fpBowQ, b);
+      offhandGroup.position.copy(_fpBowPos).multiplyScalar(b);
+    } else {
+      /* Pose the bow arm first: it reaches up to the grip from the bottom of
+         the screen and is stretched so its elbow leaves the view, like
+         vanilla's arm. */
+      _fpV1.copy(_fpBowPos).sub(FP_BOW_SHOULDER).normalize();
+      _fpQ1.setFromUnitVectors(_drawAxis, _fpV1);
+      _fpQ2.setFromEuler(ARM_BASE_ROT);
+      armGroup.quaternion.slerpQuaternions(_fpQ2, _fpQ1, b);
+      /* The arm mesh already spans 0.40 from its group origin to the fist, so
+         parking the origin that far behind the grip makes the hand hold it. */
+      _fpV2.copy(_fpBowPos).addScaledVector(_fpV1, -0.40);
+      armGroup.position.lerpVectors(ARM_BASE_POS, _fpV2, b);
+      armGroup.position.x += bobX;
+      armGroup.position.y += bobY;
+      /* The bow hangs off the item holder inside the arm; compose the holder
+         so the bow lands exactly on the aim frame despite the arm's own
+         rotation and the bow's idle tilt (arm pose is final now). */
+      _fpQ1.copy(armGroup.quaternion).invert().multiply(_fpBowQ);
+      _fpQ2.copy(bowMesh ? bowMesh.quaternion : _fpQ2.identity());
+      _fpQ1.multiply(_fpQ2.invert());
+      itemHolder.quaternion.identity().slerp(_fpQ1, b);
+      _fpV2.copy(bowMesh ? bowMesh.position : _fpV2.set(0, 0, 0)).applyQuaternion(itemHolder.quaternion);
+      _fpV1.copy(_fpBowPos).sub(armGroup.position).applyQuaternion(_fpQ2.copy(armGroup.quaternion).invert());
+      _fpV1.sub(_fpV2).multiplyScalar(b);
+      itemHolder.position.copy(_fpV1);
     }
-    return;
+    /* String stretches toward the eye; the nocked arrow rides it and the free
+       arm grabs the string tip so they move as one. */
+    if (bowMesh && bowMesh.userData.bowString) {
+      updateBowString(bowMesh, ce, camera.position);
+      bowMesh.updateWorldMatrix(true, false);
+      _drawNock.copy(bowMesh.userData.bowString.nock);
+      bowMesh.localToWorld(_drawNock);
+      updateFpDrawArm(_drawNock, off ? 'right' : 'left');
+    } else if (fpDrawGroup) fpDrawGroup.visible = false;
+    if (!off) return;
+  }
+  if (!player.bowCharging && fpBowBlend > 0) {
+    /* Leaving the draw: restore the arm scale, drop the bow back into its
+       idle item pose and straighten the string (it used to stay stuck in a
+       V shape after releasing). */
+    fpBowBlend = 0;
+    if (fpArm) fpArm.scale.setScalar(1);
+    if (fpArmSleeve) fpArmSleeve.scale.setScalar(1);
+    updateBowString(currentItemMesh, 0);
+    updateBowString(fpOffhandMesh, 0);
   }
   if (camMode !== 0) return;
   const s = swingCurve(swingT);
@@ -327,6 +480,14 @@ const shadowOnlySavedMats = new WeakMap();
 function setModelShadowOnly(model, on) {
   if (!model) return;
   model.traverse(o => {
+    /* Lines (the bowstring) cannot be swapped to a depth-only material and do
+       not cast shadows, so they are hidden outright; otherwise the invisible
+       first-person body would still draw its string across the view. */
+    if (o.isLine) {
+      if (on) { if (o.userData._visBeforeShadow === undefined) o.userData._visBeforeShadow = o.visible; o.visible = false; }
+      else if (o.userData._visBeforeShadow !== undefined) { o.visible = o.userData._visBeforeShadow; delete o.userData._visBeforeShadow; }
+      return;
+    }
     if (!o.isMesh || Array.isArray(o.material)) return;
     if (on) {
       if (o.material === SHADOW_ONLY_MAT) return;
@@ -338,6 +499,8 @@ function setModelShadowOnly(model, on) {
     }
   });
 }
+const _bowHeadToward = new THREE.Vector3();
+const _qAimBow = new THREE.Quaternion(), _qBowAim = new THREE.Quaternion(), _eAimBow = new THREE.Euler(0, 0, 0, 'XYZ');
 function animateModel(model, dt, e, isPlayer) {
   const P = e.renderPos || e.pos;
   if (!e._lastAnimPos) { e._lastAnimPos = new THREE.Vector3(P.x, P.y, P.z); e._animSpeed = 0; e._walkPhase = Math.random() * Math.PI * 2; e._swingSeed = Math.random(); }
@@ -409,17 +572,30 @@ function animateModel(model, dt, e, isPlayer) {
     eatingArm.rotation.y = side * 0.10;
     headGrp.rotation.x += (drinking ? 0.14 : -0.10) + chew * 0.05;
   } else if (bowNow) {
-    /* Bow arm punches forward while the draw hand comes back to the cheek,
-       opening up as the charge builds. Mirrored for an off-hand bow. */
+    /* Vanilla third-person draw: the bow arm locks the bow out front while the
+       free hand starts ON the string (arm raised level with it) and drags the
+       nock back toward the face as the charge builds. The string tip is pinned
+       to that hand every frame below, so the two can never part. Mirrored for
+       an off-hand bow. */
     const bowArm = bowHandNow === 'off' ? armL : armR;
     const drawArm = bowHandNow === 'off' ? armR : armL;
     const mirror = bowHandNow === 'off' ? -1 : 1;
+    const ce = bowC * bowC * (3 - 2 * bowC);
+    /* The bow arm folds slightly inward so the bow sits in front of the chest
+       instead of out at the shoulder edge. */
     bowArm.rotation.x = 1.45;
-    bowArm.rotation.y = mirror * 0.10;
-    bowArm.rotation.z = -mirror * 0.05;
-    drawArm.rotation.x = 1.35 + bowC * 0.10;
-    drawArm.rotation.y = -mirror * (0.20 + bowC * 0.10);
-    drawArm.rotation.z = mirror * (0.50 + bowC * 0.10);
+    bowArm.rotation.y = 0;
+    bowArm.rotation.z = -mirror * 0.25;
+    /* The draw hand starts near the string and sweeps across the chest as the
+       charge builds; a rigid arm cannot reach the face, so the elbow (the arm
+       group itself) slides back to deepen the pull instead. */
+    drawArm.rotation.x = 1.55 - 0.35 * ce;
+    drawArm.rotation.y = 0;
+    drawArm.rotation.z = mirror * (0.50 + 0.40 * ce);
+    if (!drawArm.userData.bowBasePos) drawArm.userData.bowBasePos = drawArm.position.clone();
+    drawArm.position.copy(drawArm.userData.bowBasePos);
+    drawArm.position.x -= mirror * 0.10 * ce;
+    drawArm.position.z += 0.22 * ce;
   } else if (isPlayer) {
     if (swinging || (mining && mineTarget)) { const ms = swingCurve(swingT); armR.rotation.x = -0.2 + ms * 1.15; armR.rotation.z = -ms * 0.14; armL.rotation.x = -0.15; armL.rotation.z = 0; }
   } else {
@@ -441,6 +617,36 @@ function animateModel(model, dt, e, isPlayer) {
     torso.rotation.y = -0.10;
   } else {
     torso.rotation.y = 0;
+  }
+  /* While charging, the drawn bow is re-aimed upright in MODEL space - string
+     side (its local +X) toward the archer, top limb up, shooting axis forward -
+     instead of the generic held-item tilt, which points the string away from
+     the player. The nock then rides the drawing hand exactly, and the nocked
+     arrow rides the nock. */
+  const heldBow = model.userData.heldItemMesh, offBow = model.userData.offhandMesh;
+  const chargingBow = bowHandNow === 'off' ? offBow : heldBow;
+  const otherBow = bowHandNow === 'off' ? heldBow : offBow;
+  if (bowNow && chargingBow && chargingBow.userData.bowString) {
+    const bowArm = bowHandNow === 'off' ? armL : armR;
+    const drawArm = bowHandNow === 'off' ? armR : armL;
+    /* Arms hang off the torso, and the torso leans when sprinting or sneaking;
+       compose through both so the bow stays upright in MODEL space. */
+    _qAimBow.copy(bowArm.quaternion).premultiply(torso.quaternion).invert();
+    _qBowAim.setFromEuler(_eAimBow.set(0, -Math.PI / 2, 0));
+    chargingBow.quaternion.copy(_qAimBow).multiply(_qBowAim);
+    drawArm.updateWorldMatrix(true, false);
+    _bowHeadToward.set(0, -0.72, 0);
+    drawArm.localToWorld(_bowHeadToward);
+    updateBowString(chargingBow, bowC, _bowHeadToward);
+    if (otherBow) updateBowString(otherBow, 0);
+  } else {
+    if (heldBow && heldBow.userData.bowRestQuat) heldBow.quaternion.copy(heldBow.userData.bowRestQuat);
+    if (offBow && offBow.userData.bowRestQuat) offBow.quaternion.copy(offBow.userData.bowRestQuat);
+    updateBowString(heldBow, 0);
+    updateBowString(offBow, 0);
+    /* Restore the draw arm's pivot after a bow pose slid it back. */
+    if (armL.userData.bowBasePos) armL.position.copy(armL.userData.bowBasePos);
+    if (armR.userData.bowBasePos) armR.position.copy(armR.userData.bowBasePos);
   }
 }
 function updateModel(dt) {

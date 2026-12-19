@@ -31,8 +31,20 @@ function resetPingState() {
   PING.peers.clear(); PING.pending.clear();
   PING.lastPeerPing = 0; PING.lastSelfPing = 0; PING.lastRelayRecord = 0; PING.lastPresence = 0;
 }
-function pingTick(now) {
+/* Called when a peer switches between the relay and a direct link so old
+   in-flight probes (and the old path's EMA) cannot pollute the new latency. */
+function resetPeerPing(id) {
+  if (!id) return;
+  PING.peers.delete(id);
+  for (const [n, rec] of PING.pending) if (rec.peer === id) PING.pending.delete(n);
+  PING.lastPeerPing = 0;
+}
+function pingTick() {
   if (!NET.myId || !NET.connected || NET.transport !== 'mqtt' || !relayClient) return;
+  /* Always timestamp with the real clock at send time. The rAF timestamp can
+     be a whole slow frame behind once simulation/render work has run, which
+     made the measured RTT include that frame time. */
+  const now = performance.now();
   /* Drop a direct link that went silent; traffic falls back to the relay and
      the link is retried a bit later. */
   for (const [id, link] of PEER) {
@@ -42,6 +54,14 @@ function pingTick(now) {
   /* Keep trying to put every peer on a direct link; the relay covers the
      meantime, so this only ever improves latency. */
   maintainPeerLinks(now);
+  /* A client that stopped hearing the host's periodic presence (tab crashed
+     or slept without a timely LWT) elects a replacement instead of waiting
+     forever on a dead host. */
+  if (NET.mode === 'client' && NET.hostId && NET.hostPresentAt && now - NET.hostPresentAt > 20000) {
+    const hid = NET.hostId;
+    if (NET.players.has(hid)) dropPeer(hid);
+    else { NET.hostId = null; NET.hostPresentAt = 0; NET._hostElectionRounds = 0; scheduleHostElection(600); }
+  }
   const t = now / 1000;
   if (t - PING.lastPeerPing >= PING_PEER_INTERVAL) {
     PING.lastPeerPing = t;
@@ -64,15 +84,21 @@ function pingTick(now) {
      and a lost presence topic makes a player invisible to the room while their
      P2P traffic keeps working. A tiny retained publish every few seconds heals
      that within one interval. */
-  if (t - PING.lastPresence >= 4) { PING.lastPresence = t; publishPresence(); }
-  if (PING.pending.size > 24) {
-    for (const [n, rec] of PING.pending) if (now - rec.ts > 5000) PING.pending.delete(n);
+  const holdHostPresence = NET.mode === 'host' && NET._hostChecking;
+  if (!holdHostPresence && t - PING.lastPresence >= 4) {
+    PING.lastPresence = t;
+    publishPresence();
+    /* While a match is running, keep the retained lobby snapshot fresh so a
+       guest that missed the start packet can recover from the next snapshot. */
+    if (NET.mode === 'host' && NET.started) publishLobbyState();
   }
+  for (const [n, rec] of PING.pending) if (now - rec.ts > 5000) PING.pending.delete(n);
 }
 function finalizePing(token, now) {
   const rec = PING.pending.get(token);
   if (!rec) return;
   PING.pending.delete(token);
+  if (rec.peer !== NET.myId && !NET.players.has(rec.peer)) return;
   const rtt = Math.max(0, Math.round(now - rec.ts));
   if (rec.peer === NET.myId) {
     PING.self.rtt = rtt;
@@ -83,7 +109,10 @@ function finalizePing(token, now) {
       recordRelayRtt(relay.key, PING.self.ema);
     }
   } else {
-    const e = PING.peers.get(rec.peer) || { rtt: 0, ema: 0, at: 0 };
+    const e = PING.peers.get(rec.peer) || { rtt: 0, ema: 0, at: 0, sentAt: 0 };
+    /* A slow probe from an older path must not overwrite a newer sample. */
+    if (e.sentAt && rec.ts < e.sentAt) return;
+    e.sentAt = rec.ts;
     e.rtt = rtt;
     e.ema = e.ema ? e.ema * 0.7 + rtt * 0.3 : rtt;
     e.at = now;
@@ -104,14 +133,18 @@ function peerPingMs(id) {
 }
 function localPingMs() {
   /* Gameplay latency is what matters, so report the average latency to the
-     other players (direct P2P when the fast lane is up). With nobody to talk
-     to, fall back to the measured relay round trip. */
+     other players (direct P2P when the fast lane is up). Only when the room
+     has nobody else in it fall back to the broker self-probe; otherwise a
+     pending peer probe would briefly display the relay's high RTT. */
+  let hasRemote = false;
+  for (const id of NET.players.keys()) if (id !== NET.myId) { hasRemote = true; break; }
   let sum = 0, n = 0;
   for (const e of PING.peers.values()) {
     if (!e.at || performance.now() - e.at > PING_STALE_MS) continue;
     sum += Math.round(e.ema || e.rtt); n++;
   }
   if (n) return Math.round(sum / n);
+  if (hasRemote) return null;
   if (PING.self.at && performance.now() - PING.self.at < PING_STALE_MS) return Math.round(PING.self.ema || PING.self.rtt);
   return null;
 }

@@ -250,5 +250,41 @@ window.vbwDebug = {
     lean: Math.round(invPreviewModel.rotation.z * 1000) / 1000,
     headY: invPreviewHead ? Math.round(invPreviewHead.rotation.y * 1000) / 1000 : null,
     headX: invPreviewHead ? Math.round(invPreviewHead.rotation.x * 1000) / 1000 : null
-  })
+  }),
+  /* Bow-draw alignment: how far the string tip is from the pulling hand (0 is
+     perfect) and how deep the string is pulled from its rest line. */
+  bowDiag: () => {
+    const held = playerModel.userData.heldItemMesh;
+    const s = held && held.userData.bowString;
+    if (!s) return { bow: false };
+    held.updateWorldMatrix(true, false);
+    const parts = playerModel.userData.parts;
+    const drawArm = player.bowHand === 'off' ? parts.armR : parts.armL;
+    drawArm.updateWorldMatrix(true, false);
+    const hand = new THREE.Vector3(0, -0.72, 0); drawArm.localToWorld(hand);
+    const nock = s.nock.clone(); held.localToWorld(nock);
+    const rest = s.top.clone().add(s.bottom).multiplyScalar(0.5); held.localToWorld(rest);
+    /* First-person bow, if one is held: where its string side (+X), top limb
+       (+Y) and shooting axis (-X) point in camera space. */
+    let fp = null;
+    if (currentItemMesh && currentItemMesh.userData.bowString) {
+      currentItemMesh.updateWorldMatrix(true, false);
+      const q = currentItemMesh.getWorldQuaternion(new THREE.Quaternion());
+      const dir = (v) => v.applyQuaternion(q).toArray().map(n => Math.round(n * 100) / 100);
+      /* Screen (NDC) position of the first-person limb tips and nock, to
+         compare with a screenshot: +x right, +y up, both -1..1. */
+      const s2 = currentItemMesh.userData.bowString;
+      const ndc = (v) => { const w = v.clone(); currentItemMesh.localToWorld(w); w.project(camera); return [Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100]; };
+      fp = {
+        stringSide: dir(new THREE.Vector3(1, 0, 0)), topLimb: dir(new THREE.Vector3(0, 1, 0)), shoot: dir(new THREE.Vector3(-1, 0, 0)),
+        topNdc: ndc(s2.top), nockNdc: ndc(s2.nock), bottomNdc: ndc(s2.bottom)
+      };
+    }
+    return {
+      bow: true, charging: !!player.bowCharging, charge: Math.round((player.bowCharge || 0) * 100) / 100,
+      nockToHand: Math.round(nock.distanceTo(hand) * 1000) / 1000,
+      pullDepth: Math.round(nock.distanceTo(rest) * 1000) / 1000,
+      arrowVisible: !!(s.arrow && s.arrow.visible), fp
+    };
+  }
 };

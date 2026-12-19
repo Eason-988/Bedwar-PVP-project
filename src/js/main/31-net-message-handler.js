@@ -65,6 +65,10 @@ function handleNetData(data, fromId) {
     case 'team-reject': { setLobbyStatus('Team ' + data.team + ' is already taken.'); break; }
     case 'start': {
       if (NET.mode !== 'client' || _countdownRunning) break;
+      const ms = data.ms || 0;
+      if (ms && ms <= (NET.matchSerial || 0)) break;
+      if (ms) NET.matchSerial = ms;
+      NET.awaitingNextMatch = false;
       startClientGame(data.seed, data.map, data.mode, data.cdEnd);
       break;
     }

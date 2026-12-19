@@ -692,6 +692,8 @@
         sn: !!bot.sneak,
         mg: !!bot.miningActive,
         sw: !!bot.swingFlag,
+        bw: Math.round((bot.bowCharge || 0) * 100) / 100,
+        bh: 'main',
         ar: bot.armor,
         seq: ++bot._seq
       }, {qos: 0});

@@ -8,6 +8,10 @@ let _lastSunX = -99999, _lastSunY = -99999, _lastSunZ = -99999;
 /* Gameplay simulation, split out from the render loop so it can keep running
    (at a reduced rate) while the tab is in the background. */
 function stepWorld(dt, now) {
+  /* Connection health (P2P retries, presence heartbeat, latency probes) must
+     keep running even while the options menu pauses the simulation, and it
+     uses its own fresh clock instead of the rAF frame timestamp. */
+  pingTick();
   /* The vanilla-style options menu pauses the local simulation while it is
      open. Rendering continues in animate(), so the frozen world stays visible
      behind the blurred backdrop. */
@@ -63,7 +67,6 @@ function stepWorld(dt, now) {
   if (invOpen && !document.hidden) { updateInvPreview(dt); invPreviewRenderer.render(invPreviewScene, invPreviewCamera); }
   statusTimer += dt;
   if (statusTimer > 0.3) { statusTimer = 0; updateStatusBar(); checkMatchEnd(); updatePingMeter(); updateScoreboard(); }
-  pingTick(now);
   processDirty();
   /* Coalesced HUD refresh: pickups only mark the UI dirty (see addItem). */
   flushUIDirty();

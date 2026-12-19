@@ -125,6 +125,9 @@
 
       if ((bot.knockbackTime || 0) <= 0 && !bot.isPillaringUp && bot.state !== BOT_STATES.BREAK_BED && bot.onGround) {
         this.tryRangedAttack(bot, dt, diff);
+      } else if (bot.bowCharging) {
+        /* The draw animation must not stick when the ranged path is skipped. */
+        bot.bowCharging = false; bot.bowCharge = 0; bot.bowDrawTimer = 0;
       }
 
       if ((bot.knockbackTime || 0) <= 0 && !bot.isPillaringUp && bot.rangedThreatTimer > 0) {
@@ -386,9 +389,9 @@
 
     tryRangedAttack(bot, dt, diff) {
       if (typeof botSpawnProjectile !== 'function') return;
-      if (bot.bridging || bot._narrowBridge) {bot.bowDrawTimer = 0; return;}
+      if (bot.bridging || bot._narrowBridge) {bot.bowDrawTimer = 0; bot.bowCharging = false; bot.bowCharge = 0; return;}
       const enemy = bot.targetEnemy || bot.nearest;
-      if (!enemy || !enemy.pos) {bot.bowDrawTimer = 0; return;}
+      if (!enemy || !enemy.pos) {bot.bowDrawTimer = 0; bot.bowCharging = false; bot.bowCharge = 0; return;}
 
       const traits = bot.traits || {};
       const rangedBias = traits.rangedBias ?? 0.5;
@@ -401,7 +404,7 @@
       const bowDist = Math.hypot(dist, dy * 0.8);
       const inBowRange = bowDist >= Math.min(minBowDist, 3.0) && bowDist <= maxBowDist && (dist >= minBowDist || vertGap >= 1.6);
 
-      if (!inBowRange || !botCanSeeEntity(bot, enemy)) {bot.bowDrawTimer = 0; return;}
+      if (!inBowRange || !botCanSeeEntity(bot, enemy)) {bot.bowDrawTimer = 0; bot.bowCharging = false; bot.bowCharge = 0; return;}
 
       const evx = (enemy.vel && enemy.vel.x) || 0, evz = (enemy.vel && enemy.vel.z) || 0;
       const spread = (1.05 - diff.aim) * (rangedBias >= 0.70 ? 0.10 : 0.15);
@@ -426,8 +429,15 @@
         }
 
         const requiredDraw = Math.max(0.50, 0.92 - diff.aim * 0.35);
+        /* Drive the visible draw animation: the model reads these the same
+           way it reads a real player's synced bowCharge. */
+        bot.bowCharging = true;
+        bot.bowHand = 'main';
+        bot.bowCharge = clamp(bot.bowDrawTimer / requiredDraw, 0, 1);
         if (bot.bowDrawTimer >= requiredDraw) {
           bot.bowDrawTimer = 0;
+          bot.bowCharging = false;
+          bot.bowCharge = 0;
           bot.arrows--;
           bot.rangedTimer = Math.max(0.85, (1.55 - diff.aim * 0.5) * (1.15 - rangedBias * 0.3));
           bot.swingFlag = true;
@@ -442,6 +452,8 @@
         return;
       }
       bot.bowDrawTimer = 0;
+      bot.bowCharging = false;
+      bot.bowCharge = 0;
 
       if (bot.fireballs > 0 && bot.rangedTimer <= 0 && dist >= 7.0 && dist <= 24.0) {
         const tFlight = dist / 18.0;

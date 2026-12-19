@@ -20,8 +20,8 @@
 const PEER = new Map();               // peerId -> link
 const PEER_TRIES = new Map();         // peerId -> failed attempts since the last open link
 const PEER_RETRY_AT = new Map();      // peerId -> earliest time for the next attempt
-const PEER_BACKOFF_BASE = 8000;
-const PEER_BACKOFF_MAX = 60000;
+const PEER_BACKOFF_BASE = 3000;
+const PEER_BACKOFF_MAX = 30000;
 const RTC_SUPPORTED = (typeof RTCPeerConnection !== 'undefined');
 const RTC_CONFIG = {
   iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
@@ -34,7 +34,12 @@ function peerLinkOpen(link) {
 }
 function dcSend(link, msg) {
   if (!link || !msg) return false;
-  const dc = isFastMessage(msg) ? link.dcFast : link.dcRel;
+  let dc = isFastMessage(msg) ? link.dcFast : link.dcRel;
+  /* If the unordered fast channel is not ready yet (or failed independently)
+     use the reliable direct channel while it is open; it is still far better
+     than falling back to the relay. Never push reliable traffic on the
+     unreliable channel. */
+  if ((!dc || dc.readyState !== 'open') && link.dcRel && link.dcRel.readyState === 'open') dc = link.dcRel;
   if (!dc || dc.readyState !== 'open') return false;
   try { dc.send(JSON.stringify(msg)); return true; } catch (e) { return false; }
 }
@@ -65,6 +70,9 @@ function closePeerLink(peerId, retry) {
   try { if (link.dcRel) link.dcRel.close(); } catch (e) { }
   try { if (link.dcFast) link.dcFast.close(); } catch (e) { }
   try { link.pc.close(); } catch (e) { }
+  /* Drop samples/pending probes for the old path; the next probe measures
+     whichever transport is actually active now. */
+  if (typeof resetPeerPing === 'function') resetPeerPing(peerId);
   if (!NET.players.has(peerId)) { PEER_TRIES.delete(peerId); clearPeerRetry(peerId); return; }
   if (retry && NET.myId) schedulePeerRetry(peerId);
 }
@@ -81,8 +89,10 @@ function attachDataChannel(link, dc, fast) {
     if (!link.openedAt) {
       link.openedAt = performance.now();
       /* Ask for a full state packet right away instead of waiting for the next
-         one-second keyframe. */
+         one-second keyframe, and immediately re-measure latency on the new
+         direct path instead of keeping the relay's EMA. */
       _lastSentState.lastFull = 0;
+      if (typeof resetPeerPing === 'function') resetPeerPing(link.id);
       PING.lastPeerPing = 0;
       updatePingMeter();
     }
@@ -152,7 +162,7 @@ function createPeerLink(peerId) {
     link.helloTimer = setTimeout(() => {
       if (!peerLinkOpen(link) && link.pc.signalingState === 'stable' && !link.pc.remoteDescription)
         rtcSignal(peerId, { k: 'hello' });
-    }, 2500);
+    }, 1200);
   }
   link.kickTimer = setTimeout(() => { if (!peerLinkOpen(link)) closePeerLink(peerId, true); }, 9000);
   /* No ICE candidate at all usually means no usable interface or WebRTC is

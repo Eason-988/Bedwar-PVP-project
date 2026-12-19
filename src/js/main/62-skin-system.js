@@ -291,6 +291,124 @@ function buildPixelToolGroup(tile, pxUnit, thickness) {
   return group;
 }
 function makePixelToolForModel(tile) { return buildPixelToolGroup(tile, (0.42 / 16) * 0.85, 0.07); }
+/* ---- Bow string & nocked arrow ---------------------------------------------
+   The string is a two-segment line anchored at the limb tips; only the nock
+   (its midpoint) moves, so the limbs stay put and the string reads as a real
+   string being drawn. `kind` splits the behaviour like vanilla:
+   - 'tp' (third person): the nock is pinned to the drawing HAND every frame,
+     so the string tip and the pulling arm can never separate;
+   - 'fp' (first person): the nock slides toward the eye, scaled by charge.
+   While charging, a nocked arrow rides the nock and points along the bow's
+   shooting axis (local -X, away from the archer). */
+function nockArrowMat(key, color, roughness, metalness) {
+  let mat = toolMatCache.get(key);
+  if (!mat) { mat = new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 0.4 }); toolMatCache.set(key, mat); }
+  return mat;
+}
+/* Vanilla-style arrow laid out along the bow's local -X with the nock at the
+   group origin. `zOff` lifts it clear of the limb cubes' thickness so the
+   shaft crosses the grip visibly instead of hiding inside it. */
+function makeNockedArrow(len, zOff) {
+  const L = len || 0.52, z = zOff || 0;
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(L * 0.78, 0.030, 0.030), nockArrowMat('nockShaft', 0xd9d9de, 0.55, 0.10));
+  shaft.position.set(-L * 0.45, 0, z);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(L * 0.14, 0.052, 0.052), nockArrowMat('nockHead', 0x9a9aa8, 0.35, 0.55));
+  head.position.set(-L * 0.90, 0, z);
+  g.add(shaft); g.add(head);
+  const fMat = nockArrowMat('nockFletch', 0xf2f2f2, 0.85, 0.0);
+  for (const yy of [-1, 1]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(L * 0.16, 0.045, 0.014), fMat);
+    f.position.set(-L * 0.12, yy * 0.032, z);
+    g.add(f);
+  }
+  return g;
+}
+function attachBowString(group, pixels, pxUnit, kind) {
+  if (!pixels || !pixels.length) return null;
+  let top = pixels.stringTop, bottom = pixels.stringBottom;
+  if (!top || !bottom) {
+    for (const [x, y] of pixels) {
+      if (!top || y < top[1]) top = [x, y];
+      if (!bottom || y > bottom[1]) bottom = [x, y];
+    }
+  }
+  const toLocal = ([x, y]) => new THREE.Vector3((x - 8) * pxUnit, (8 - y) * pxUnit, 0);
+  const topP = toLocal(top), botP = toLocal(bottom);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xe8e8e8 }));
+  group.add(line);
+  const isFp = kind === 'fp';
+  const info = {
+    kind: kind || 'tp', line, top: topP, bottom: botP,
+    nock: topP.clone().add(botP).multiplyScalar(0.5),
+    /* The bow sprite puts the string on local +X, so that is the natural
+       "toward the archer" direction the nock slides along. */
+    pull: new THREE.Vector3(1, 0, 0),
+    maxPull: isFp ? 0.22 : 0.55,
+    /* Lift the string and arrow clear of the limb cubes (first-person limbs
+       are thinner than the model limbs). */
+    zOff: isFp ? 0.032 : 0.04,
+    arrow: makeNockedArrow(isFp ? 0.50 : 0.55, isFp ? 0.032 : 0.04)
+  };
+  info.arrow.visible = false;
+  group.add(info.arrow);
+  group.userData.bowString = info;
+  updateBowString(group, 0);
+  return info;
+}
+const _bowRest = new THREE.Vector3(), _bowTop = new THREE.Vector3(), _bowBot = new THREE.Vector3();
+const _bowToward = new THREE.Vector3(), _bowPull = new THREE.Vector3();
+function updateBowString(group, amount, towardWorld) {
+  const s = group && group.userData && group.userData.bowString;
+  if (!s) return;
+  const a = clamp(amount, 0, 1);
+  /* Keep the string just off the limb plane (it would otherwise be buried in
+     the limb cubes): anchors step slightly toward the archer side and out of
+     the bow's thickness. */
+  _bowTop.copy(s.top).addScaledVector(s.pull, 0.02); _bowTop.z += s.zOff;
+  _bowBot.copy(s.bottom).addScaledVector(s.pull, 0.02); _bowBot.z += s.zOff;
+  _bowRest.copy(_bowTop).add(_bowBot).multiplyScalar(0.5);
+  if (towardWorld && s.kind === 'tp') {
+    /* Third person: the nock rides the drawing hand exactly (vanilla's
+       third-person string is pinned to the pulling hand), clamped so a wild
+       pose can never drag it through the bow. */
+    group.updateWorldMatrix(true, false);
+    _bowToward.copy(towardWorld);
+    group.worldToLocal(_bowToward);
+    _bowPull.copy(_bowToward).sub(_bowRest);
+    const d = _bowPull.length();
+    if (d > s.maxPull && d > 1e-6) _bowPull.multiplyScalar(s.maxPull / d);
+    s.nock.copy(_bowRest).add(_bowPull);
+  } else if (towardWorld) {
+    /* First person: the pull slides toward the eye, scaled by the eased
+       charge. The depth share is damped; the in-plane share is what reads as
+       a stretched string on screen. */
+    group.updateWorldMatrix(true, false);
+    _bowToward.copy(towardWorld);
+    group.worldToLocal(_bowToward);
+    _bowPull.copy(_bowToward).sub(_bowRest);
+    _bowPull.z *= 0.25;
+    if (_bowPull.lengthSq() < 1e-8) _bowPull.copy(s.pull); else _bowPull.normalize();
+    s.nock.copy(_bowRest).addScaledVector(_bowPull, a * s.maxPull);
+  } else {
+    s.nock.copy(_bowRest).addScaledVector(s.pull, a * s.maxPull);
+  }
+  const pos = s.line.geometry.attributes.position;
+  const arr = pos.array;
+  arr[0] = _bowTop.x; arr[1] = _bowTop.y; arr[2] = _bowTop.z;
+  arr[3] = s.nock.x; arr[4] = s.nock.y; arr[5] = s.nock.z;
+  arr[6] = _bowBot.x; arr[7] = _bowBot.y; arr[8] = _bowBot.z;
+  pos.needsUpdate = true;
+  s.line.geometry.computeBoundingSphere();
+  /* The nocked arrow appears the moment the draw starts and rides the nock. */
+  if (s.arrow) {
+    s.arrow.visible = a > 0.005;
+    if (s.arrow.visible) s.arrow.position.copy(s.nock);
+  }
+  if (s.hand) { s.hand.visible = a > 0.005; s.hand.position.copy(s.nock); }
+}
 function makeBow3D(tile) {
   const pixels = toolPixelData[tile] || []; const group = new THREE.Group();
   const pxUnit = (0.5 / 16); const thickness = pxUnit * 1.6;
@@ -304,6 +422,8 @@ function makeBow3D(tile) {
     for (const [x, y] of arr) { const m = new THREE.Mesh(boxGeo, mat); m.position.set((x - 8) * pxUnit, (8 - y) * pxUnit, 0); m.castShadow = true; m.receiveShadow = true; group.add(m); }
   }
   group.position.set(0.08, -0.05, -0.14); group.rotation.set(0.10, -0.55, 0.15);
+  group.scale.setScalar(0.8);
+  attachBowString(group, pixels, pxUnit, 'fp');
   return group;
 }
 function makeBowForModel(tile) {
@@ -318,6 +438,7 @@ function makeBowForModel(tile) {
     if (!mat) { mat = new THREE.MeshStandardMaterial({ color, roughness: props.roughness, metalness: props.metalness, envMapIntensity: props.envMapIntensity }); toolMatCache.set(cacheKey, mat); }
     for (const [x, y] of arr) { const m = new THREE.Mesh(boxGeo, mat); m.position.set((x - 8) * pxUnit, (8 - y) * pxUnit, 0); m.castShadow = true; m.receiveShadow = true; group.add(m); }
   }
+  attachBowString(group, pixels, pxUnit, 'tp');
   return group;
 }
 function makeHeldBlockForModel(blockId) {
@@ -351,6 +472,9 @@ function setModelHeldItem(model, itemId) {
   if (def && (def.kind === 'tool' || def.kind === 'bow')) { mesh.rotation.copy(HELD_ROT); mesh.position.set(0, -0.74, -0.06); }
   else if (def && def.kind === 'block') { mesh.rotation.set(0.3, 0.5, 0.15); mesh.position.set(0, -0.78, -0.20); }
   else { mesh.rotation.set(0.1, Math.PI / 2, 0.1); mesh.position.set(0, -0.78, -0.18); }
+  /* While charging, animateModel() reorients the bow upright with the string
+   facing the archer; this snapshot is what it returns to afterwards. */
+  if (def && def.kind === 'bow') mesh.userData.bowRestQuat = mesh.quaternion.clone();
   armR.add(mesh); model.userData.heldItemMesh = mesh;
 }
 /* The pointer is tracked across the whole page, not just the portrait: like
@@ -510,9 +634,21 @@ function updateOffhandModel() {
   if (fpOffhandMesh && fpOffhandId !== id) { offhandGroup.remove(fpOffhandMesh); fpOffhandMesh = null; }
   if (id && !fpOffhandMesh) {
     fpOffhandMesh = createModelItemMesh(id);
-    if (fpOffhandMesh) { fpOffhandMesh.scale.setScalar(0.55); offhandGroup.add(fpOffhandMesh); }
+    if (fpOffhandMesh) {
+      /* This overlay is first-person only, so its bow string must use the
+         first-person pull model (slide toward the eye by charge), not the
+         third-person hand-pinned one. */
+      if (fpOffhandMesh.userData.bowString) { fpOffhandMesh.userData.bowString.kind = 'fp'; fpOffhandMesh.userData.bowString.maxPull = 0.22; }
+      fpOffhandMesh.scale.setScalar(0.55);
+      offhandGroup.add(fpOffhandMesh);
+    }
   }
   fpOffhandId = id;
+  /* While drawing an off-hand bow the overlay grows to first-person bow size
+     so the string and nocked arrow read at the same scale as the main hand. */
+  if (fpOffhandMesh && fpOffhandMesh.userData.bowString) {
+    fpOffhandMesh.scale.setScalar(player.bowCharging && player.bowHand === 'off' && camMode === 0 ? 0.8 : 0.55);
+  }
   if (fpOffhandMesh) fpOffhandMesh.visible = !!id;
   /* Camera-attached off-hand is a first-person overlay only: in third person
      the item is drawn on the model's left arm instead. */
@@ -531,6 +667,7 @@ function setModelOffhandItem(model, itemId) {
   if (!mesh) return;
   mesh.rotation.set(0.1, Math.PI / 2, 0.1);
   mesh.position.set(0, -0.78, -0.18);
+  if (ITEMS[itemId] && ITEMS[itemId].kind === 'bow') mesh.userData.bowRestQuat = mesh.quaternion.clone();
   parts.armL.add(mesh);
   model.userData.offhandMesh = mesh;
 }
