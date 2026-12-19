@@ -57,6 +57,14 @@ class Arrow {
             this.remove(); return;
           }
         }
+        /* Host-simulated mobs (dragons, defenders) are valid arrow targets. */
+        const mobHit = typeof mobProjectileHit === 'function' ? mobProjectileHit(this.pos, this.damage, this.knockback, NET.myName, NET.myId, true) : null;
+        if (mobHit) {
+          spawnImpactParticles(this.pos.x, this.pos.y, this.pos.z, false);
+          spawnCritParticles(this.pos.x, this.pos.y, this.pos.z);
+          SFX.arrowDing();
+          this.remove(); return;
+        }
       }
     }
     this.mesh.position.copy(this.pos);
@@ -188,6 +196,13 @@ class Throwable {
           if (!rp.alive) continue;
           const dx = rp.pos.x - this.pos.x, dy = (rp.pos.y + rp.height * 0.5) - this.pos.y, dz = rp.pos.z - this.pos.z;
           if (Math.hypot(dx, dz) < 0.6 && Math.abs(dy) < 1.1) { if (this.type === 'snowball') this.hitSnowball(rp); else this.doImpact(); return; }
+        }
+        if (this.type === 'fireball') {
+          const mob = typeof mobProbeHit === 'function' ? mobProbeHit(this.pos, true) : null;
+          if (mob) { this.doImpact(); return; }
+        } else {
+          const mob = typeof mobProjectileHit === 'function' ? mobProjectileHit(this.pos, 0.5, 1, NET.myName, NET.myId, true) : null;
+          if (mob) { spawnImpactParticles(this.pos.x, this.pos.y, this.pos.z, false); SFX.snowballHit(); this.remove(); return; }
         }
       }
     }

@@ -106,6 +106,7 @@ Do not swap those blocks or change their `type`s.
 | `04-blocks-items.js` | `BLOCKS` table, `ITEMS` registry, tool stats |
 | `05-combat-config.js` | Java 1.9+ combat config, Hypixel 1.8.9 feel, charge/damage helpers |
 | `05a-extra-items.js` | Extra Hypixel-style shop items (golden apple, magic milk, bridge egg, snowball) and team-upgrade icons |
+| `05b-water-sponge.js` | Water Bucket / Sponge: bounded static water pour and radius soak-up (no fluid simulation) |
 | `06-renderer-scene.js` | Renderer, camera, lights, viewport and resize handling |
 | `07-sky-environment.js` | Sky shader, cloud texture, environment map |
 | `08-chunk-meshes.js` | Chest/bed meshes, inventory preview renderer, world `Map` storage |
@@ -153,6 +154,7 @@ Do not swap those blocks or change their `type`s.
 | `40-bot-motor.js` | Layer 4: steering, edge bridging, wall bypass, combat |
 | `41-bot-wall-bypass.js` | Three-tier obstacle handler (surpass / stack over / break) |
 | `42-bot-entity.js` | Bot entity class and lifecycle integration |
+| `42a-mobs.js` | Host-authoritative mobs: Ender Dragon, Dream Defender golem, Bed Bug silverfish; models, AI, net sync, combat/raycast hooks |
 
 ### Game JS - player systems
 
@@ -173,7 +175,8 @@ Do not swap those blocks or change their `type`s.
 | `55-mining-interaction.js` | Mining, block placement, interaction |
 | `56-particles.js` | Particles and 3D impact sparks |
 | `57-combat.js` | Damage, knockback, hits, crits |
-| `58-player-update.js` | Per-frame player movement/update |
+| `58-player-update.js` | Per-frame player movement/update (including water swimming / MLG fall catch) |
+| `58b-xp-level.js` | Per-player XP and level profile (persisted), HUD bar, sidebar block, nametag sync |
 | `59-hud.js` | HUD refresh (hotbar, health, effects) |
 | `60-death-respawn.js` | Death, respawn, elimination |
 | `61-status-bar.js` | Team status strip |
@@ -186,6 +189,9 @@ Do not swap those blocks or change their `type`s.
 | --- | --- |
 | `64-generators.js` | Resource generators (nearest-player authority) |
 | `65-shop-upgrade-match.js` | Item shop, team upgrades, match end |
+| `65a-traps.js` | Team trap queue (It's a Trap!, Counter-Offensive, Alarm, Miner Fatigue) |
+| `65b-match-timeline.js` | Hypixel match timeline (generator tiers, Bed Destruction, Sudden Death, Game End) |
+| `65c-mob-upgrades.js` | Dream Defender and Bed Bug team-upgrade shop entries |
 | `66-main-loop.js` | `animate()` / `stepWorld()` entry point |
 | `67-render-scale.js` | Adaptive render scale and background-tab tick |
 | `68-options-bridge.js` | `MC_GAME_API`: applies options, pause, pointer-lock hooks |
@@ -305,6 +311,9 @@ Newest first. One row per meaningful change: date, agent, files, summary.
 
 | Date | Agent | Files | Summary |
 | --- | --- | --- | --- |
+| 2026-12-19 | SubQ Savant 1.4 | `01-hud.html`, `01-base-hud.css`, `02-scoreboard-settings.css`, `04-touch-layout.css`, `05-visual-viewport.css`, `07-lounge.css`, `10-teams.js`, `26-lounge.js`, `29-gamemode-selector.js`, `45-context-use-touch.js`, `61-status-bar.js` | HUD declutter. The click-to-play overlay is gone (markup, styles and its pointer-lock/tap handlers included); clicking the canvas still locks the pointer. The duplicate team strip was merged into the single Bed Wars sidebar, which now shows the match clock, next event, your stats, bed state, level/XP and per-team bed/alive/K/D/B/F in one place (`updateStatusBar` just refreshes it). Chat moved above the hotbar, effect timers moved to the bottom-right above the skin buttons, the control hints were compacted, and generator labels are clamped inside the viewport. The lounge hides the XP bar and lifts chat clear of the lounge panel. |
+| 2026-12-19 | SubQ Savant 1.4 | `42a-mobs.js` (new), `65c-mob-upgrades.js` (new), `03-texture-atlas.js`, `42-bot-entity.js`, `52-arrows-throwables.js`, `54-raycasting.js`, `57-combat.js`, `65b-match-timeline.js`, `67-render-scale.js` | Mob system (host-authoritative, like bots). Ender Dragons spawn at Sudden Death: they circle the map, dive at players, breathe a damaging beam that melts player-built blocks, destroy builds on contact and take 200 HP of melee/bow/fireball damage. The upgrade shop gained Dream Defender (1-2 iron golems that guard your base and respawn while owned) and Bed Bug (a silverfish swarm when an enemy enters your base, 20 s cooldown). Spawn/state/death/breath packets are relayed by the host (late joiners get a replay), mobs are valid crosshair/arrow/throwable targets, their kills award XP, and `/mob <dragon|golem|bug>` + `/clearmobs` were added to developer commands. Verified in-browser: golems and bed bugs spawn from upgrades, the dragon destroys placed blocks and can kill a player. |
+| 2026-12-19 | SubQ Savant 1.4 | `05b-water-sponge.js` (new), `58b-xp-level.js` (new), `02-utils-settings-audio.js`, `03-texture-atlas.js`, `04-blocks-items.js`, `10-teams.js`, `11-match-celebration.js`, `17-physics.js`, `24-chat-dev-commands.js`, `32-remote-players.js`, `35-world-grid-query.js`, `54-raycasting.js`, `55-mining-interaction.js`, `58-player-update.js`, `64-generators.js`, `65-shop-upgrade-match.js`, `65b-match-timeline.js` | Water Bucket / Sponge and XP progression. Water is a static voxel (`liquid: true`) with no fluid spread: the bucket flood-fills a bounded air pocket, the sponge clears every water block in a 6-block radius, and water has no collision, no raycast target and no pathfinding cost while allowing wading, swimming and fall-damage-free MLG landings. Per-player XP/levels persist in `vbw_profile`, drive the slim bar above the hotbar, the sidebar and the nametag level, and are earned from kills, final kills, bed breaks, dragon/mob kills, survival minutes and wins; `/xp [amount]` was added for testing. |
 | 2026-12-19 | SubQ Savant 1.4 | `65a-traps.js` (new), `65b-match-timeline.js` (new), `05a-extra-items.js`, `10-teams.js`, `11-match-celebration.js`, `43-player-state.js`, `46-inventory-core.js`, `50-offhand-two-hands.js`, `55-mining-interaction.js`, `57-combat.js`, `58-player-update.js`, `59-hud.js`, `60-death-respawn.js`, `64-generators.js`, `65-shop-upgrade-match.js`, `01-hud.html`, `01-base-hud.css` | Hypixel parity pass. Bed Wars now uses 1.8.9 combat (full damage per swing, fall-based crits, no sweep, no cooldown meter; the PvP arena keeps 1.9 rules). Team traps: the upgrade shop sells It's a Trap!, Counter-Offensive, Alarm and Miner Fatigue (1 diamond, queue of 3, host-resolved and broadcast); they trigger when an enemy enters your base island, Magic Milk now grants 30 s trap immunity (it used to clear potions), and Slowness/Blindness/Fatigue effects tick, slow movement and mining, and drive a blindness vignette. Match timeline: diamond/emerald generators level up at 6/12 min, Bed Destruction at 20 min (all beds removed), Sudden Death and Game End with a ranking fallback; the sidebar shows the clock, next event, your K/F/B and bed status. Hypixel death rules: keep armour and tools (tools downgrade one tier), drop the rest. Tool and sword purchases upgrade in place instead of filling the hotbar, and the shop gained a Quick Buy tab plus corrected prices (diamond sword 3 emeralds, bridge egg 2, Heal Pool 3 diamonds). |
 | 2026-12-18 | SubQ Savant 1.4 | `62-skin-system.js`, `63-skin-rendering.js` | Bow-draw polish. The first-person bow is flipped so its string side faces the player, scaled and placed so it no longer dominates the view, and a second first-person arm (a clone of the skinned item arm, scaled to 0.3) now reaches from the lower-right corner to the string nock instead of a floating block. The string pull is weighted toward the bow's own plane (depth component cut to 25%) so the elastic V is actually visible in the projection, and the third-person string targets the drawing hand itself, keeping the arm and string attached through the whole draw. |
 | 2026-12-18 | OpenCode | `18-net-core.js`, `19-ping-meter.js`, `21-net-dispatch-presence.js`, `22-lobby-snapshot.js`, `29-gamemode-selector.js`, `30-transport-rooms.js`, `31-net-message-handler.js` | Host transfer + start recovery. When the host leaves, guests now run a short election (lowest peer id first, with a fallback round plus deterministic id tie-break if two promote at once) and the winner becomes host, republishing presence and the lobby snapshot so the room keeps working. A host whose relay reconnects briefly listens for a replacement host before re-asserting ownership and yields to it if one took over; a host whose presence goes stale is also dropped by a client watchdog. Match starts now carry a monotonic `matchSerial` (in both the `start` packet and retained lobby snapshot), are always copied over the relay, and the host refreshes the lobby snapshot while a match runs, so a guest that missed a start packet or held a stale `awaitingNextMatch` flag still enters the match; stale retained `started:true` snapshots are ignored by serial. The start snapshot is now published after the countdown deadline is set so late/recovered clients get the correct `cdEnd`, and the host switch requests a fresh lobby snapshot with `who`. |

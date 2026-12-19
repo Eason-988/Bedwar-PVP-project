@@ -210,6 +210,15 @@ function attackEntityTarget(hit) {
     tool: profile.def ? (profile.def.tool || 'fist') : 'fist',
     crit: isCrit, atk: [player.pos.x, player.pos.y, player.pos.z], _from: NET.myId
   };
+  /* Mobs are host-authoritative like bots: the host applies the hit, clients
+     forward it and get their feedback from the local model. */
+  if (rp.isMob) {
+    if (NET.mode === 'host') damageMob(rp, damage, NET.myName, kb, NET.myId);
+    else { netSend(msg); mobFlashHurt(rp); }
+    meleeHitFeedback(rp, hx, hy, hz, damage, isCrit);
+    if (sprintHit) player.sprint = false;
+    return true;
+  }
   if (rp.isBot && NET.mode === 'host') {
     /* Bots are simulated here; their state packet would never echo our own
        broadcast back, so apply the authoritative hit directly. */

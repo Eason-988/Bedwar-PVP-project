@@ -36,14 +36,17 @@ function recordDeath(victimTeam, killerName, final) {
     teamStats[kt].kills++;
     if (final) teamStats[kt].finals++;
   }
-  if (killerName && killerName === NET.myName) { myStats.kills++; if (final) myStats.finals++; }
+  if (killerName && killerName === NET.myName) {
+    myStats.kills++; if (final) myStats.finals++;
+    if (typeof addXp === 'function') addXp(final ? 50 : 25, final ? 'final kill' : 'kill');
+  }
   updateScoreboard();
   updateStatusBar();
   if (NET.mode === 'host') publishLobbyStateSoon();
 }
 function recordBedBreak(byTeam, victimTeam) {
   if (teamStats[byTeam]) teamStats[byTeam].beds++;
-  if (byTeam === PLAYER_TEAM.name) myStats.beds++;
+  if (byTeam === PLAYER_TEAM.name) { myStats.beds++; if (typeof addXp === 'function') addXp(50, 'bed broken'); }
   updateScoreboard();
 }
 function reportLocalDeath(killerName, final) {
@@ -55,14 +58,18 @@ let _lastScoreboardHTML = '';
 function updateScoreboard() {
   const el = document.getElementById('scoreboard');
   if (!el) return;
-  let html = '<div class="sb-title">BED WARS</div>';
+  let html = '<div class="sb-title">' + (gameMode === 'pvp' ? 'PVP ARENA' : 'BED WARS') + '</div>';
   if (typeof matchInfoHTML === 'function') html += matchInfoHTML();
   const order = typeof orderedTeamsByStanding === 'function' ? orderedTeamsByStanding() : TEAMS;
   for (const team of order) {
     const s = teamStats[team.name] || { kills: 0, deaths: 0, beds: 0, finals: 0 };
     const hex = '#' + team.hex.toString(16).padStart(6, '0');
-    const stats = gameMode === 'pvp' ? `K ${s.kills} · D ${s.deaths}` : `K ${s.kills} · D ${s.deaths} · B ${s.beds} · F ${s.finals}`;
-    html += `<div class="sb-row"><span class="sb-team" style="color:${hex}">${team.name}</span><span class="sb-stats">${stats}</span></div>`;
+    const pvp = gameMode === 'pvp';
+    const stats = pvp ? `K ${s.kills} · D ${s.deaths}` : `K ${s.kills} · D ${s.deaths} · B ${s.beds} · F ${s.finals}`;
+    const alive = typeof teamAliveCount === 'function' ? teamAliveCount(team.name) : 0;
+    const bedMark = pvp ? '' : (teamBedBroken[team.name] ? '<span class="sb-bed-bad">✘</span> ' : '<span class="sb-bed-ok">✔</span> ');
+    const you = team.name === PLAYER_TEAM.name ? ' (You)' : '';
+    html += `<div class="sb-row"><span class="sb-team" style="color:${hex}">${team.name}${you}<span class="sb-alive">${alive}</span></span><span class="sb-stats">${bedMark}${stats}</span></div>`;
   }
   if (html === _lastScoreboardHTML) return;
   _lastScoreboardHTML = html;

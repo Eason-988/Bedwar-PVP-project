@@ -56,7 +56,7 @@ function sendLocalState() {
   /* Identity travels with the keyframe: a client that missed this player's
      presence (relay hiccup, LWT race on reconnect) can still build their model
      instead of leaving them invisible while their block edits keep applying. */
-  if (keyframe) { s.n = NET.myName; s.tm = (PLAYER_TEAM && PLAYER_TEAM.name) || null; }
+  if (keyframe) { s.n = NET.myName; s.tm = (PLAYER_TEAM && PLAYER_TEAM.name) || null; s.xl = typeof playerLevel === 'function' ? playerLevel() : 0; }
   if (keyframe || item !== prevItem) s.i = item;
   if (keyframe || player.sneak !== prevSneak) s.sn = player.sneak;
   if (keyframe || mg !== prevMg) s.mg = mg;
@@ -384,8 +384,15 @@ function updatePlayer(dt) {
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
     wx = -sy * f + cy * s; wz = -cy * f - sy * s;
   }
+  /* Static water: no fluid simulation, but you can wade, swim up and catch a
+     fall in it. Entering it resets the fall distance (the classic MLG bucket). */
+  const inWater = isInLiquid(player.pos, player.height);
+  if (inWater && !player._wasInWater) { try { SFX.splash(); } catch (e) { } }
+  player._wasInWater = inWater;
+  player._inWater = inWater;
   let speed = wantSneak ? 1.35 : (wantSprint ? PVP_FEEL.sprintSpeed : 4.3);
   if (player.eating || player.bowCharging) speed *= 0.4;
+  if (inWater) speed *= 0.55;
   if (player.effects.speed > 0) speed *= 1.4;
   /* Trap effects: Slowness and Blindness both slow you down (Hypixel's
      "It's a Trap!"), while Jump Boost only raises the jump. */
@@ -412,6 +419,12 @@ function updatePlayer(dt) {
     else if (down > up) player.vel.y = -3.2;
     else player.vel.y = 0;
     maxFallY = player.pos.y; player.fallDistance = 0;
+  } else if (inWater) {
+    /* Buoyant, slow fall with a gentle swim-up while Space is held. */
+    player.vel.y -= 9 * dt;
+    if (player.vel.y < -5.5) player.vel.y = -5.5;
+    if (!uiOpen && keys['Space']) player.vel.y = Math.min(4.2, player.vel.y + 24 * dt);
+    maxFallY = player.pos.y; player.fallDistance = 0;
   } else {
     player.vel.y -= 32 * dt;
     if (player.vel.y < -TERMINAL_VELOCITY) player.vel.y = -TERMINAL_VELOCITY;
@@ -432,7 +445,7 @@ function updatePlayer(dt) {
   if (player.onGround) {
     const fallDist = maxFallY - player.pos.y;
     if (!_sfxWasOnGround && fallDist > 0.8) SFX.land(fallDist);
-    if (fallDist > 3 && !NET.inLobby && performance.now() > player.noFallDamageUntil) { const dmg = Math.floor(fallDist - 3); damagePlayer(dmg, null, true, null); }
+    if (fallDist > 3 && !NET.inLobby && !player._inWater && performance.now() > player.noFallDamageUntil) { const dmg = Math.floor(fallDist - 3); damagePlayer(dmg, null, true, null); }
     maxFallY = player.pos.y; player.fallDistance = 0;
   } else maxFallY = Math.max(maxFallY, player.pos.y);
   _sfxWasOnGround = player.onGround;

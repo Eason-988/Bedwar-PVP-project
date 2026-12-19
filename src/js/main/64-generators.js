@@ -84,8 +84,10 @@ function updateGenerators(dt) {
         if (tempV.z > 1 || tempV.z < -1) gen.labelEl.style.display = 'none';
         else {
           gen.labelEl.style.display = 'block';
-          const rx = Math.round((tempV.x * 0.5 + 0.5) * innerWidth);
-          const ry = Math.round((-tempV.y * 0.5 + 0.5) * innerHeight);
+          /* Keep the floating label inside the viewport instead of letting it
+             clip off the right edge (or slide under the sidebar). */
+          const rx = clamp(Math.round((tempV.x * 0.5 + 0.5) * innerWidth), 72, innerWidth - 72);
+          const ry = clamp(Math.round((-tempV.y * 0.5 + 0.5) * innerHeight), 34, innerHeight - 120);
           if (gen._lastX !== rx || gen._lastY !== ry) { gen.labelEl.style.left = rx + 'px'; gen.labelEl.style.top = ry + 'px'; gen._lastX = rx; gen._lastY = ry; }
           const t = gen.cooldown;
           const accumStr = gen.accumulated > 0 ? ` [${gen.accumulated}]` : '';

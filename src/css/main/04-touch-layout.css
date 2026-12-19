@@ -28,7 +28,7 @@ body.touch #offhandSlot .oh-label{font-size:7px;bottom:-10px}
 
 body.touch #healthBar{left:50%;bottom:44px;transform:translateX(-50%);z-index:71}
 body.touch #healthBar canvas{max-width:min(212px,54vw);height:auto}
-body.touch #effectDisplay{left:8px;bottom:140px;font-size:9px;padding:3px 7px}
+body.touch #effectDisplay{left:auto;right:8px;bottom:190px;font-size:9px;padding:3px 7px;max-width:170px}
 body.touch #crosshair{width:18px;height:18px}
 
 /* Right-hand action cluster: no more squeezing / overlapping. */
@@ -97,10 +97,6 @@ body.touch #settingsPanel h3{font-size:10px;margin-bottom:6px}
 body.touch #settingsPanel label{margin:6px 0 2px}
 body.touch #settingsPanel input[type=range]{height:22px}
 body.touch #settingsPanel .set-hint{display:none}
-
-/* Start / click-to-play overlay scales down, and is dismissed on tap. */
-body.touch #hint{z-index:66;font-size:11px;padding:14px 18px;line-height:1.7}
-body.touch #hint b{font-size:14px;letter-spacing:2px}
 
 /* Portrait safety: keep the hotbar clear of the thumb cluster. */
 @media (orientation:portrait){

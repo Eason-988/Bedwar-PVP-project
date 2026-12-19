@@ -4,7 +4,7 @@
    so centred panels opened too low and had their bottom rows clipped. JS
    mirrors visualViewport into --app-* and every full-screen layer uses it.
    ========================================================================== */
-#hint,#matchOverlay,#deadOverlay{left:50%;top:50%}
+#matchOverlay,#deadOverlay{left:50%;top:50%}
 #respawnOverlay{left:50%;top:12%}
 #countdownOverlay{left:calc(var(--app-left) + var(--app-vw) * 0.5);top:calc(var(--app-top) + var(--app-vh) * 0.5)}
 

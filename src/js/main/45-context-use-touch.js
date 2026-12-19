@@ -269,12 +269,6 @@ function updateTouchInteract(dt) {
     if (el) el.addEventListener('contextmenu', e => e.preventDefault());
   }
 })();
-const hintEl = document.getElementById('hint');
-hintEl.addEventListener('click', () => {
-  /* Touch players have no pointer lock: a tap simply dismisses the overlay. */
-  if (isTouchMode()) { requestAppFullscreen(); hintEl.classList.add('hidden'); return; }
-  if (NET.started || NET.inLobby) requestGamePointerLock();
-});
 renderer.domElement.addEventListener('click', () => { if ((NET.started || NET.inLobby) && !invOpen && !shopOpen && !upgradeOpen && !chestOpen && !matchConfigOpen && (!player.eliminated || player.spectator)) renderer.domElement.requestPointerLock(); });
 function updateInstructionVisibility() {
   const locked = isPlayLocked();
@@ -282,8 +276,6 @@ function updateInstructionVisibility() {
   const infoEl = document.getElementById('info');
   const showInfo = !locked || menuOpen || player.eliminated;
   infoEl.classList.toggle('hidden', !showInfo);
-  const inWorld = NET.started || NET.inLobby;
-  hintEl.classList.toggle('hidden', !inWorld || locked || menuOpen || player.eliminated);
   /* Hide the thumb buttons only while a GUI panel is actually open. */
   document.body.classList.toggle('menu-open', menuOpen);
   if (menuOpen) {

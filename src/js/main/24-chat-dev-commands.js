@@ -38,6 +38,9 @@ const DEV_HELP_LINES = [
   ['/give list', 'List every item id you can give.'],
   ['/clearinv', 'Empty your inventory.'],
   ['/heal', 'Refill your health.'],
+  ['/xp [amount]', 'Add XP to your level profile (default 100).'],
+  ['/mob <dragon|golem|bug>', 'Spawn a mob in front of you (host/solo).'],
+  ['/clearmobs', 'Remove every mob.'],
   ['/gamemode spectator', 'Inspect the match: free camera or third-person follow (F5 cycles, Q/R switch target).'],
   ['/gamemode survival', 'Leave spectator mode and return to your body.'],
   ['/help', 'Show this command list.'],
@@ -167,6 +170,14 @@ function runChatCommand(raw) {
       updateHealthBar();
       devSay('Health restored to ' + player.maxHealth + '.', '#7fe0a0');
       break;
+    case 'xp': {
+      const amount = parts[0] !== undefined ? parseInt(parts[0], 10) : 100;
+      if (!Number.isFinite(amount) || amount < 1) { devSay('Usage: /xp [amount]', '#ff8888'); break; }
+      if (typeof addXp !== 'function') { devSay('XP system unavailable.', '#ff8888'); break; }
+      addXp(amount, 'developer');
+      devSay('Added ' + amount + ' XP · now Lv ' + playerLevel() + '.', '#7fe0a0');
+      break;
+    }
     case 'gamemode': {
       const which = (parts[0] || '').toLowerCase();
       if (!which) { devSay('Usage: /gamemode <spectator|survival>', '#ff8888'); break; }
@@ -187,6 +198,12 @@ function runChatCommand(raw) {
       }
       break;
     }
+    case 'mob':
+      if (typeof debugSpawnMob === 'function') debugSpawnMob(parts[0] || 'dragon');
+      break;
+    case 'clearmobs':
+      if (typeof debugClearMobs === 'function') debugClearMobs();
+      break;
     case 'help':
       printDevHelp();
       break;

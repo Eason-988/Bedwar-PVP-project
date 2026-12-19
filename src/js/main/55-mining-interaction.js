@@ -155,7 +155,8 @@ function placeBlock(hit, hand) {
   const nx = hit.x + hit.face[0];
   const ny = hit.y + hit.face[1];
   const nz = hit.z + hit.face[2];
-  if (getBlock(nx, ny, nz)) return false;
+  /* Water is replaced by whatever you build into it, like vanilla. */
+  if (getBlock(nx, ny, nz) && !isLiquidBlock(getBlock(nx, ny, nz))) return false;
   const blockId = def.block;
   const blockDef = BLOCKS[blockId];
   const isBed = blockDef && blockDef.bed;
@@ -171,7 +172,7 @@ function placeBlock(hit, hand) {
     for (const nid of neighbors) { if (nid && BLOCKS[nid] && !BLOCKS[nid].trans) { showMessage('Cactus cannot touch other blocks', '#ffcc44'); return false; } }
   }
   if (isBed) {
-    if (getBlock(nx, ny, nz + 1)) return false;
+    if (getBlock(nx, ny, nz + 1) && !isLiquidBlock(getBlock(nx, ny, nz + 1))) return false;
     for (const zOff of [0, 1]) { if (nx + 1 > p.x - r && nx < p.x + r && ny + 1 > p.y && ny < p.y + h && nz + zOff + 1 > p.z - r && nz + zOff < p.z + r) return false; }
     setBlock(nx, ny, nz, blockId); setBlock(nx, ny, nz + 1, blockId);
     markDirty(nx, ny, nz); markDirty(nx, ny, nz + 1);
@@ -195,6 +196,8 @@ function useHandItem(hand, blockHit, allowPlace) {
   if (def.kind === 'bow') return startBowCharge(hand);
   if (def.kind === 'throwable') { throwHeldItem(hand); return true; }
   if (def.kind === 'consumable') return tryStartEating(hand);
+  if (def.kind === 'bucket') return useWaterBucket(hand, blockHit);
+  if (def.kind === 'sponge') return useSponge(hand, blockHit);
   if (allowPlace && def.block && blockHit) return placeBlock(blockHit, hand);
   return false;
 }

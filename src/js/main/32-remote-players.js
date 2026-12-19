@@ -51,6 +51,7 @@ class RemotePlayer {
     this.targetPos = this.pos.clone(); this.vel = new THREE.Vector3();
     this.targetYaw = 0; this.targetPitch = 0; this.yaw = 0; this.pitch = 0;
     this.height = 1.8; this.health = 20; this.maxHealth = 20; this.alive = true; this.respawning = false;
+    this.level = 0;
     this.onGround = true; this.sneak = false;
     this.heldItemId = 'wood_sword'; this._lastHeldId = null;
     this.offhand = null; this.swordBlocking = false;
@@ -100,6 +101,7 @@ class RemotePlayer {
     const teamEl = document.createElement('span'); teamEl.className = 'tag-team';
     teamEl.textContent = '[' + this.teamName + ']';
     teamEl.style.color = '#' + this.team.hex.toString(16).padStart(6, '0');
+    const lvlEl = document.createElement('span'); lvlEl.className = 'tag-lvl'; lvlEl.textContent = this.level > 0 ? 'Lv' + this.level : '';
     const nameEl = document.createElement('span'); nameEl.className = 'tag-name'; nameEl.textContent = this.name;
     const roleEl = document.createElement('span'); roleEl.className = 'tag-role';
     const role = this.botTalentLabel ? '| ' + String(this.botTalentLabel).toLowerCase() : '';
@@ -110,10 +112,10 @@ class RemotePlayer {
     const hpVal = document.createElement('span'); hpVal.className = 'tag-hpval'; hpVal.textContent = '20';
     const pingEl = document.createElement('span'); pingEl.className = 'tag-ping'; pingEl.textContent = '-- ms';
     hpRow.appendChild(heartEl); hpRow.appendChild(hpVal); hpRow.appendChild(pingEl);
-    line.appendChild(teamEl); line.appendChild(nameEl); line.appendChild(roleEl); line.appendChild(hpRow);
+    line.appendChild(teamEl); line.appendChild(lvlEl); line.appendChild(nameEl); line.appendChild(roleEl); line.appendChild(hpRow);
     el.appendChild(line);
     document.body.appendChild(el);
-    this.nameTag = el; this.nameTagTeamEl = teamEl; this.nameTagRoleEl = roleEl;
+    this.nameTag = el; this.nameTagTeamEl = teamEl; this.nameTagRoleEl = roleEl; this.nameTagLvlEl = lvlEl;
     this.nameTagHpEl = hpVal; this.nameTagPingEl = pingEl; this._lastTagPing = '';
   }
   setSkin(skinUrl, slim) {
@@ -206,6 +208,10 @@ class RemotePlayer {
     if (typeof data.ea === 'number') this.eating = !!data.ea;
     if (typeof data.ep === 'number') this.eatProgress = Math.max(0, data.ep);
     if (typeof data.eh === 'string') this.eatingHand = data.eh || 'main';
+    if (typeof data.xl === 'number' && data.xl !== this.level) {
+      this.level = data.xl;
+      if (this.nameTagLvlEl) this.nameTagLvlEl.textContent = this.level > 0 ? 'Lv' + this.level : '';
+    }
   }
   updateInterpolation() {
     const buf = this.stateBuffer;

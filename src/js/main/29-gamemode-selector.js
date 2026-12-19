@@ -27,12 +27,6 @@ function updateModeUi() {
   if (note) note.style.display = pvp ? '' : 'none';
   const kt = document.getElementById('arenaKillTarget');
   if (kt) kt.textContent = String(PVP_KILL_TARGET);
-  const hintTitle = document.getElementById('hintTitle');
-  const hintSub = document.getElementById('hintSub');
-  if (hintTitle) hintTitle.textContent = pvp ? 'VOXEL PVP ARENA' : 'VOXEL BED WARS';
-  if (hintSub) hintSub.textContent = pvp
-    ? 'Full diamond kit · first team to ' + PVP_KILL_TARGET + ' kills wins'
-    : 'Destroy the enemy beds · protect your own';
   if (howto) howto.innerHTML = pvp
     ? '<b>PVP ARENA</b> · Full diamond kit (sword, bow and blocks) on every spawn. Die and you respawn after ' + Math.round(PVP_RESPAWN_SECONDS) + 's. First team to <b>' + PVP_KILL_TARGET + ' kills</b> wins. Press <b>E</b> for inventory, <b>RMB</b> to place/use, <b>LMB</b> to attack.'
     : _bedwarsHowToHtml;

@@ -18,6 +18,7 @@ const MATCH_TIMELINE = [
 let matchClock = 0;
 let matchTimelineIndex = 0;
 let _ownBedWasBroken = false;
+let _xpMinuteMark = 0;
 const _announcedElims = new Set();
 function fmtMatchTime(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -37,6 +38,7 @@ function matchInfoHTML() {
   if (ev) html += `<div class="sb-row sb-info"><span>Next</span><span class="sb-stats">${ev.label} ${fmtMatchTime(ev.at - matchClock)}</span></div>`;
   html += `<div class="sb-row sb-info"><span>You</span><span class="sb-stats">K ${s.kills} · F ${s.finals} · B ${s.beds}</span></div>`;
   html += `<div class="sb-row sb-info"><span>Your bed</span><span class="sb-stats" style="color:${bedBroken ? '#ff6666' : '#7fe0a0'}">${bedBroken ? 'DESTROYED' : 'OK'}</span></div>`;
+  if (typeof xpSidebarHTML === 'function') html += xpSidebarHTML();
   return html;
 }
 /* Higher tiers spawn resources faster; the base cooldown is remembered on the
@@ -104,7 +106,7 @@ function runTimelineEvent(ev) {
     case 'gem3': setGeneratorTier('diamond', 3); setGeneratorTier('emerald', 3); try { SFX.upgrade(); } catch (e) { } break;
     case 'bedWarn': color = '#ffaa66'; try { SFX.click(); } catch (e) { } break;
     case 'bed': if (gameMode === 'bedwars') destroyAllBeds('Bed Destruction'); color = '#ff6666'; break;
-    case 'sudden': color = '#ff6666'; try { SFX.click(); } catch (e) { } break;
+    case 'sudden': color = '#ff6666'; try { SFX.click(); } catch (e) { } if (typeof spawnDragonWave === 'function') spawnDragonWave(1); break;
     case 'end': endMatchByRanking(); color = '#88ccff'; break;
   }
   addEventMessage(`<b style="color:${color}">${ev.announce}</b>`, color);
@@ -123,11 +125,17 @@ function updateMatchTimeline(dt) {
   if (!NET.started || matchStarting) {
     if (matchClock !== 0 || matchTimelineIndex !== 0) { matchClock = 0; matchTimelineIndex = 0; }
     _ownBedWasBroken = false;
+    _xpMinuteMark = 0;
     _announcedElims.clear();
     return;
   }
   if (matchEvolved) return;
   matchClock += dt;
+  /* Survival XP: a small trickle each full minute you stay in the match. */
+  if (matchClock - _xpMinuteMark >= 60) {
+    _xpMinuteMark += 60;
+    if (!player.eliminated && typeof addXp === 'function') addXp(5);
+  }
   for (let i = matchTimelineIndex; i < MATCH_TIMELINE.length; i++) {
     const ev = MATCH_TIMELINE[i];
     if (matchClock < ev.at) break;
@@ -154,7 +162,7 @@ const _resetRoundStateBase = resetRoundState;
 resetRoundState = function () {
   _resetRoundStateBase();
   matchClock = 0; matchTimelineIndex = 0;
-  _ownBedWasBroken = false; _announcedElims.clear();
+  _ownBedWasBroken = false; _xpMinuteMark = 0; _announcedElims.clear();
   resetMyStats();
   updateScoreboard();
 };

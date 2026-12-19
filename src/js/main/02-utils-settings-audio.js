@@ -379,6 +379,20 @@ const SFX = (() => {
       if (!guard('snow', 60)) return;
       noise(0.06, 0.07, 900, 'lowpass', 300, 0, 'players');
       tone(240, 0.04, 'triangle', 0.03, 140, 0, 'players');
+    },
+    /* Water: a soft falling whoosh plus a few droplets. */
+    splash() {
+      if (!guard('splash', 90)) return;
+      noise(0.28, 0.12, 1400, 'lowpass', 260, 0, 'ambient');
+      noise(0.10, 0.06, 3200, 'bandpass', 900, 0.02, 'ambient', 1.2);
+      [520, 390, 640].forEach((f, i) => tone(f, 0.05, 'sine', 0.02, f * 0.55, 0.05 + i * 0.045, 'ambient'));
+    },
+    /* Sponge: a dry, porous squeeze. */
+    sponge() {
+      if (!guard('sponge', 110)) return;
+      noise(0.16, 0.08, 700, 'lowpass', 180, 0, 'ambient');
+      tone(150, 0.10, 'triangle', 0.04, 70, 0, 'ambient');
+      noise(0.06, 0.03, 2400, 'bandpass', 1200, 0.06, 'ambient', 1.5);
     }
   };
 })();

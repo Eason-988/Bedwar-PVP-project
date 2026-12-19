@@ -151,6 +151,7 @@ window.vbwDebug = {
   get player() { return player; },
   get bots() { return bots; },
   get remotes() { return remotePlayers; },
+  get mobs() { return mobs; },
   get brain() { return botBrain; },
   get motor() { return botMotor; },
   get pathfinder() { return voxelPathfinder; },
@@ -159,6 +160,29 @@ window.vbwDebug = {
   /* Console-only helpers used while tuning bot navigation and the spectator
      camera. They are plain wrappers so nothing in the game depends on them. */
   setBlock: (x, y, z, id) => setBlock(x, y, z, id),
+  damageMob: (index, amount) => {
+    const m = mobs[index | 0];
+    return m ? damageMob(m, amount == null ? 10 : amount, 'Debug', null, NET.myId) : false;
+  },
+  /* Test hooks for item use: put an item in the held slot and fire the same
+     right-click pipeline the mouse uses. */
+  holdItem: (id, count) => {
+    if (!ITEMS[id]) return false;
+    addItem(id, count || 1);
+    let idx = -1;
+    for (let i = 0; i < 9; i++) if (inv[i] && inv[i].id === id) { idx = i; break; }
+    if (idx < 0) for (let i = 9; i < 36; i++) if (inv[i] && inv[i].id === id) { const tmp = inv[0]; inv[0] = inv[i]; inv[i] = tmp; idx = 0; break; }
+    if (idx < 0) return false;
+    selectedSlot = idx; updateUI();
+    return true;
+  },
+  rightClick: () => handleRightClick(),
+  upgrade: (team, key, lvl) => {
+    const t = team || PLAYER_TEAM.name;
+    applyTeamUpgrade(t, key, lvl == null ? 1 : lvl);
+    return teamUpgrades[t];
+  },
+  openUpgrade: () => openUpgradeShop(),
   getBlock: (x, y, z) => getBlock(x, y, z),
   isProtected: (x, y, z) => mapProtected.has(wk(x | 0, y | 0, z | 0)),
   isMineable: (x, y, z, botName) => {

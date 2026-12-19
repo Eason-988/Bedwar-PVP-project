@@ -6,6 +6,7 @@
 const MATCH_CELEBRATE_MS = 10000;
 let matchReturnDeadline = 0;
 let _returningToLobby = false;
+let _matchXpAwarded = false;
 function hideMatchOverlay() {
   const ov = document.getElementById('matchOverlay');
   if (ov) ov.classList.remove('show');
@@ -30,6 +31,7 @@ function updateMatchReturnCountdown(now) {
 function resetRoundState() {
   matchEvolved = false;
   matchReturnDeadline = 0;
+  _matchXpAwarded = false;
   for (const t of TEAMS) {
     teamBedBroken[t.name] = false;
     teamUpgrades[t.name] = { sharpness: 0, protection: 0, haste: 0 };
@@ -111,6 +113,7 @@ function showMatchResult(winner) {
   if (!ov) return;
   const pvp = gameMode === 'pvp';
   const won = winner === PLAYER_TEAM.name;
+  if (won && !_matchXpAwarded) { _matchXpAwarded = true; if (typeof addXp === 'function') addXp(150, 'victory'); }
   ov.classList.toggle('defeat', !won);
   document.getElementById('matchTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
   document.getElementById('matchSub').textContent = pvp

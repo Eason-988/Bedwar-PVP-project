@@ -63,10 +63,10 @@ The game will be available at `https://<user>.github.io/<repo>/`.
 
 ## Controls
 
-Click to play. **WASD** move · **Space** jump · **Shift** sneak · **LMB**
-mine/attack · **RMB** place/use · **E** inventory · **T** chat · **F5** camera ·
-**1-9** hotbar · **Q** drop · **F** swap off-hand. Touch controls appear on
-phones and tablets.
+Click the game to lock the mouse. **WASD** move · **Space** jump · **Shift**
+sneak · **LMB** mine/attack · **RMB** place/use · **E** inventory · **T** chat ·
+**F5** camera · **1-9** hotbar · **Q** drop · **F** swap off-hand. Touch controls
+appear on phones and tablets.
 
 ## Tech
 

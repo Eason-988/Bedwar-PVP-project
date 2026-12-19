@@ -25,7 +25,10 @@ function standardRaycast(origin, dir, maxD) {
   let face = [0, 0, 0]; let t = 0;
   for (let i = 0; i < 256; i++) {
     const id = getBlock(ix, iy, iz);
-    if (id && !(BLOCKS[id] && BLOCKS[id].bed)) return { x: ix, y: iy, z: iz, id, face, t };
+    const idef = id ? BLOCKS[id] : null;
+    /* Beds are entity meshes (their own ray test) and water is a liquid you
+       should be able to aim through, like air. */
+    if (id && !(idef && (idef.bed || idef.liquid))) return { x: ix, y: iy, z: iz, id, face, t };
     if (tmx < tmy && tmx < tmz) { if (tmx > maxD) return null; t = tmx; ix += sx; tmx += tdx; face = [-sx, 0, 0]; }
     else if (tmy < tmz) { if (tmy > maxD) return null; t = tmy; iy += sy; tmy += tdy; face = [0, -sy, 0]; }
     else { if (tmz > maxD) return null; t = tmz; iz += sz; tmz += tdz; face = [0, 0, -sz]; }

@@ -3,24 +3,23 @@
   <div id="cooldownBar"><div id="cooldownFill"></div><div id="cooldownTick"></div></div>
   <div id="bowChargeWrap"><div id="bowChargeFill"></div></div>
   <div id="leftPanel">
-    <div id="pingMeter" class="ping-idle"><span class="ping-bars"><i></i><i></i><i></i><i></i></span><span id="pingText">PING -- ms</span></div>
-    <div id="info">
-      <div><span class="k">WASD</span> move &nbsp; <span class="k">Space</span> jump</div>
-      <div><span class="k">Shift</span> sneak &nbsp; <span class="k">Ctrl</span>/2x W sprint</div>
-      <div><span class="k">LMB</span> mine/attack &nbsp; <span class="k">RMB</span> place/use/eat/shoot/throw</div>
-      <div><span class="k">RMB</span> hold a sword to block (20% less damage)</div>
-      <div><span class="k">F</span> swap off-hand &nbsp; <span class="k">Q</span> drop &nbsp; <span class="k">E</span> inventory/shop &nbsp; <span class="k">F5</span> camera &nbsp; <span class="k">1-9</span> hotbar</div>
-      <div><span class="k">T</span> chat &nbsp; <span class="k">P</span> skin (outside chat)</div>
-      <div><span class="k">/developer</span> unlock testing commands in chat</div>
+    <div id="hudTopRow">
+      <div id="pingMeter" class="ping-idle"><span class="ping-bars"><i></i><i></i><i></i><i></i></span><span id="pingText">PING -- ms</span></div>
+      <div id="netBadge" class="net-off">not connected</div>
+      <div id="devBadge">DEVELOPER MODE</div>
     </div>
-    <div id="statusBar"></div>
     <div id="scoreboard"></div>
-    <div id="netBadge" class="net-off">not connected</div>
-    <div id="devBadge">DEVELOPER MODE</div>
+    <div id="info">
+      <div><span class="k">WASD</span> move &nbsp; <span class="k">Space</span> jump &nbsp; <span class="k">Shift</span> sneak &nbsp; <span class="k">Ctrl</span>/2x W sprint</div>
+      <div><span class="k">LMB</span> mine/attack &nbsp; <span class="k">RMB</span> place/use/eat/shoot/throw &nbsp; <span class="k">RMB</span>+sword block</div>
+      <div><span class="k">F</span> off-hand &nbsp; <span class="k">Q</span> drop &nbsp; <span class="k">E</span> inventory/shop &nbsp; <span class="k">F5</span> camera &nbsp; <span class="k">1-9</span> hotbar</div>
+      <div><span class="k">T</span> chat &nbsp; <span class="k">P</span> skin &nbsp; <span class="k">/developer</span> testing commands</div>
+    </div>
   </div>
   <div id="eventLog"></div>
   <div id="msg"></div>
   <div id="healthBar"><canvas id="absorptionCanvas" width="222" height="22"></canvas><canvas id="armorCanvas" width="222" height="18"></canvas><canvas id="healthCanvas" width="222" height="22"></canvas></div>
+  <div id="xpBarWrap"><span id="xpLevel">Lv 0</span><div id="xpBar"><div id="xpFill"></div></div></div>
   <div id="effectDisplay"></div>
   <div id="hotbar"></div>
   <div id="offhandSlot"><div class="icon"></div><span class="cnt"></span><span class="oh-label">OFF</span></div>
@@ -90,7 +89,6 @@
     <div class="touch-btn" id="tbDrop">DROP</div>
     <div class="touch-btn" id="tbInteract">SHOP</div>
   </div>
-  <div id="hint"><b id="hintTitle">VOXEL BED WARS</b><br><br>Click to play<br><span id="hintSub" style="opacity:.7;font-size:12px">Destroy the enemy beds · protect your own</span></div>
   <div id="skinPanel"><button id="skinBtn" type="button">SKIN</button><button id="skinResetBtn" type="button" title="Reset to default skin">Reset</button><button id="fsBtn" type="button" title="Toggle fullscreen">FULL</button><button id="settingsBtn" type="button" title="Settings">SETTINGS</button></div>
   <div id="skinToast">Drop a 64x64 PNG skin · press P</div>
 </div>

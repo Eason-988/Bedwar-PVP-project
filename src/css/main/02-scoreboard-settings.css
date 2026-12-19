@@ -4,6 +4,20 @@
 #scoreboard .sb-row{display:flex;justify-content:space-between;gap:8px;padding:1px 0}
 #scoreboard .sb-team{font-weight:bold}
 #scoreboard .sb-stats{color:#c8d4e8;font-size:11px;white-space:nowrap}
+#scoreboard .sb-bed-ok{color:#5eff8a;font-weight:bold}
+#scoreboard .sb-bed-bad{color:#ff6b6b;font-weight:bold}
+#scoreboard .sb-alive{color:#9fb4d9;font-size:10px;margin-left:3px}
+#scoreboard .sb-lvl{color:#ffd966;font-size:10px;margin-left:4px}
+#scoreboard .sb-xpbar{height:4px;margin:3px 0 1px;background:rgba(0,0,0,.5);border-radius:2px;overflow:hidden}
+#scoreboard .sb-xpfill{height:100%;background:linear-gradient(90deg,#2fe05e,#a6ff6a)}
+
+/* ---- XP / level bar (mirrors the health bar above the hotbar) ---- */
+#xpBarWrap{position:absolute;left:calc(50% + 3px);bottom:76px;width:222px;display:flex;align-items:center;gap:6px;pointer-events:none;z-index:12}
+#xpLevel{font-size:10px;font-weight:bold;letter-spacing:1px;color:#8dffa8;text-shadow:1px 1px 0 #000;white-space:nowrap;min-width:34px;text-align:right}
+#xpBar{flex:1;height:6px;background:rgba(0,0,0,.62);border:1px solid rgba(0,0,0,.6);border-radius:3px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
+#xpFill{height:100%;width:0%;background:linear-gradient(90deg,#2fe05e,#a6ff6a);transition:width .25s ease-out}
+body.touch #xpBarWrap{left:50%;transform:translateX(-50%);bottom:68px;width:min(212px,54vw)}
+body.touch #xpLevel{font-size:8px;min-width:24px}
 #matchOverlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(8,14,28,.94);border:3px solid #ffd966;border-radius:10px;padding:30px 60px;text-align:center;color:#fff;display:none;pointer-events:auto;z-index:120;box-shadow:0 0 60px rgba(0,0,0,.8)}
 #matchOverlay.show{display:block}
 #matchOverlay.defeat{border-color:#ff4444}

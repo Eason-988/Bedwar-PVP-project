@@ -9,7 +9,7 @@
     isSolid(gx, gy, gz) {
       if (gy < 0 || gy >= WORLD_H) return false;
       const id = getBlock(gx | 0, gy | 0, gz | 0);
-      return !!id && !isLadderBlock(id);
+      return !!id && !isLadderBlock(id) && !isLiquidBlock(id);
     }
 
     hasAdjacentSupport(gx, gy, gz) {

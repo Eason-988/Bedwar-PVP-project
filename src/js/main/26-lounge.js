@@ -396,9 +396,6 @@ function enterPhysicalLobby() {
   hideMatchOverlay();
   document.getElementById('deadOverlay').classList.remove('show');
   document.getElementById('respawnOverlay').classList.remove('show');
-  const ht = document.getElementById('hintTitle'), hs = document.getElementById('hintSub');
-  if (ht) ht.textContent = 'VOXEL LOUNGE';
-  if (hs) hs.textContent = 'Click to look around · WASD to walk · F5 view · LMB/RMB swing & use · right-click the Match Master';
   buildLobbyWorld();
   player.pos.set(LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z);
   player.yaw = 0; player.pitch = 0;

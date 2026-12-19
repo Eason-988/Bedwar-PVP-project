@@ -12,7 +12,8 @@ const T = { grass_top: 0, dirt: 1, grass_side: 2, stone: 3, cobble: 4, sand: 5, 
   dark_oak_log_top: 129, dark_oak_log_side: 130, compass: 140, spectatorExit: 141, barrier: 142,
   prismarine: 143, quartz: 144, bricks: 145, glowstone: 146,
   golden_apple: 150, magic_milk: 151, bridge_egg: 152, snowball: 153, team_heal_pool: 154, team_iron_forge: 155,
-  lapis: 156, purpur: 157, sea_lantern: 158, redstone_lamp: 159, bookshelf: 160, amethyst: 161 };
+  lapis: 156, purpur: 157, sea_lantern: 158, redstone_lamp: 159, bookshelf: 160, amethyst: 161,
+  water: 162, sponge: 163, water_bucket: 164, team_dream_defender: 165, team_bed_bug: 166 };
 const ITEM_START = 32;
 const PAL = { grass: ['#5d9c3f', '#579437', '#66a847', '#4f8c30'], dirt: ['#866043', '#7d5a3e', '#8f6a4b', '#78553a'], stone: ['#7f7f7f', '#787878', '#888888', '#727272'], sand: ['#dbd3a0', '#d5cc96', '#e2daa8', '#cfc78e'], end: ['#dbde9e', '#d0d394', '#e5e8a8', '#c8cb8c'], leaf: ['#3d6b28', '#345c22', '#457a2e', '#2c4f1c'], obsid: ['#1a1024', '#221535', '#150c1e', '#2a1a40'], ironb: ['#d8d8d8', '#c8c8c8', '#e8e8e8', '#bcbcbc'], log: ['#7a5a34', '#6b4f2c', '#856540', '#5e4527'], plank: ['#b08a52', '#a67f4a', '#bb945b', '#9c7743'] };
 paintTile(T.grass_top, () => noiseTile(PAL.grass, 1)); paintTile(T.dirt, () => noiseTile(PAL.dirt, 2));
@@ -384,6 +385,69 @@ paintTile(T.team_iron_forge, () => {
   actx.fillStyle = '#ff8a20'; actx.fillRect(6, 12, 4, 2);
   actx.fillStyle = '#ffd966'; actx.fillRect(7, 12, 2, 1);
   actx.fillStyle = '#c8c8d0'; actx.fillRect(2, 2, 1, 2); actx.fillRect(13, 2, 1, 2);
+});
+
+/* --- WATER / SPONGE / MOB UPGRADE ICONS --- */
+/* Water is a static block, not a fluid: a translucent blue tile with wave
+   highlights. alpha stays above the block material's 0.5 alpha test. */
+paintTile(T.water, () => {
+  actx.clearRect(0, 0, 16, 16);
+  const rnd = mulberry32(700);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const r = rnd();
+    actx.fillStyle = r < 0.08 ? 'rgba(92,152,232,0.62)' : r < 0.2 ? 'rgba(70,132,224,0.60)' : 'rgba(50,108,205,0.58)';
+    actx.fillRect(x, y, 1, 1);
+  }
+  const rnd2 = mulberry32(702);
+  actx.fillStyle = 'rgba(150,205,255,0.55)';
+  for (let i = 0; i < 5; i++) {
+    const y = 2 + ((rnd2() * 12) | 0);
+    const x0 = (rnd2() * 10) | 0, len = 3 + ((rnd2() * 3) | 0);
+    for (let j = 0; j < len; j++) actx.fillRect((x0 + j) % 16, y + (j === len - 1 ? -1 : 0), 1, 1);
+  }
+  actx.fillStyle = 'rgba(34,80,160,0.5)';
+  for (let i = 0; i < 4; i++) actx.fillRect((rnd2() * 15) | 0, (rnd2() * 15) | 0, 2, 1);
+});
+paintTile(T.sponge, () => {
+  const rnd = mulberry32(701);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { actx.fillStyle = ['#e8d44a', '#d8c030', '#f4e060', '#c8b028'][(rnd() * 4) | 0]; actx.fillRect(x, y, 1, 1); }
+  const holes = [[2, 3], [6, 1], [11, 4], [4, 8], [9, 7], [13, 10], [1, 12], [7, 13], [12, 14], [14, 2]];
+  for (const [hx, hy] of holes) { actx.fillStyle = '#8a7a18'; actx.fillRect(hx, hy, 2, 2); actx.fillStyle = '#5a4e0e'; actx.fillRect(hx, hy, 1, 1); }
+  actx.fillStyle = '#f8ec88'; actx.fillRect(0, 0, 16, 1); actx.fillRect(0, 0, 1, 16);
+});
+paintTile(T.water_bucket, () => {
+  actx.clearRect(0, 0, 16, 16);
+  actx.fillStyle = '#b8b8c0'; actx.fillRect(3, 5, 10, 2);
+  actx.fillStyle = '#d8d8e0'; actx.fillRect(3, 5, 10, 1);
+  actx.fillStyle = '#8a8a94'; actx.fillRect(4, 7, 8, 7); actx.fillRect(3, 7, 1, 6); actx.fillRect(12, 7, 1, 6);
+  actx.fillStyle = '#a8a8b2'; actx.fillRect(5, 7, 6, 6);
+  actx.fillStyle = '#4aa8ff'; actx.fillRect(5, 8, 6, 3);
+  actx.fillStyle = '#8cd0ff'; actx.fillRect(6, 8, 4, 1);
+  actx.fillStyle = '#6a6a74'; actx.fillRect(4, 13, 8, 1);
+  actx.fillStyle = '#e8e8f0'; actx.fillRect(4, 5, 1, 1); actx.fillRect(11, 5, 1, 1);
+});
+paintTile(T.team_dream_defender, () => {
+  actx.clearRect(0, 0, 16, 16);
+  /* Shoulders + a blocky iron-golem face with red eyes. */
+  actx.fillStyle = '#8a8a94'; actx.fillRect(2, 12, 12, 3);
+  actx.fillStyle = '#6a6a74'; actx.fillRect(2, 14, 12, 1);
+  actx.fillStyle = '#c8c8d0'; actx.fillRect(4, 3, 8, 8);
+  actx.fillStyle = '#d8d8e0'; actx.fillRect(5, 4, 6, 2);
+  actx.fillStyle = '#9a9aa4'; actx.fillRect(4, 9, 8, 2);
+  actx.fillStyle = '#3a2a20'; actx.fillRect(5, 6, 2, 2); actx.fillRect(9, 6, 2, 2);
+  actx.fillStyle = '#ff4a3a'; actx.fillRect(5, 6, 1, 1); actx.fillRect(9, 6, 1, 1);
+  actx.fillStyle = '#8a8a94'; actx.fillRect(7, 7, 2, 3); actx.fillRect(6, 10, 4, 1);
+  actx.fillStyle = '#4a8a3a'; actx.fillRect(3, 2, 1, 5); actx.fillRect(4, 2, 2, 1); actx.fillRect(12, 4, 1, 4);
+});
+paintTile(T.team_bed_bug, () => {
+  actx.clearRect(0, 0, 16, 16);
+  actx.fillStyle = '#c8c8d0'; actx.fillRect(7, 4, 2, 8);
+  actx.fillStyle = '#a8a8b2'; for (let i = 0; i < 4; i++) actx.fillRect(6, 5 + i * 2, 4, 1);
+  actx.fillStyle = '#b8b8c2'; actx.fillRect(6, 3, 4, 2);
+  actx.fillStyle = '#e8e8f0'; actx.fillRect(7, 2, 2, 1);
+  actx.fillStyle = '#2a2a30'; actx.fillRect(6, 3, 1, 1); actx.fillRect(9, 3, 1, 1);
+  actx.fillStyle = '#8a8a94'; actx.fillRect(4, 5, 2, 1); actx.fillRect(10, 6, 2, 1); actx.fillRect(4, 8, 2, 1); actx.fillRect(10, 9, 2, 1);
+  actx.fillStyle = '#d8d8e0'; actx.fillRect(7, 12, 1, 2); actx.fillRect(8, 12, 1, 2);
 });
 
 const STICK_SPRITE = ["................", "................", ".........hhh....", "........hhhhh...", "........hhhhh...", ".......hhhhh....", "......hhhhh.....", ".....hhhh.......", "....hhhh........", "...hhhh.........", "..hhhh..........", ".hhhh...........", ".hhh............", ".hh.............", ".gg.............", ".gg............."];

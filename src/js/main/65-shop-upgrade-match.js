@@ -102,7 +102,9 @@ const SHOP_CATS = [
       { giveId: 'b24', giveCount: 1, costId: 'gold_ingot', costCount: 4, desc: 'TNT. Light the fuse and blow a hole in their defence.' },
       { giveId: 'ender_pearl', giveCount: 1, costId: 'emerald', costCount: 4, desc: 'Ender pearl. Teleport straight to your target.' },
       { giveId: 'snowball', giveCount: 8, costId: 'iron_ingot', costCount: 12, desc: 'Eight snowballs. Knock enemies off bridges.' },
-      { giveId: 'bridge_egg', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Bridge Egg. Throws a wool bridge along its path.' }
+      { giveId: 'bridge_egg', giveCount: 1, costId: 'emerald', costCount: 2, desc: 'Bridge Egg. Throws a wool bridge along its path.' },
+      { giveId: 'water_bucket', giveCount: 1, costId: 'gold_ingot', costCount: 2, desc: 'Water Bucket. Pour a static pool - catch a fall with it, or slow attackers.' },
+      { giveId: 'sponge', giveCount: 1, costId: 'gold_ingot', costCount: 2, desc: 'Sponge. Soaks up every water block within 6 blocks.' }
     ]
   }
 ];

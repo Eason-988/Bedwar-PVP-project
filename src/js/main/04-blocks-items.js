@@ -64,6 +64,11 @@ BLOCKS[54] = { name: 'Sea Lantern', tiles: [T.sea_lantern, T.sea_lantern, T.sea_
 BLOCKS[55] = { name: 'Redstone Lamp', tiles: [T.redstone_lamp, T.redstone_lamp, T.redstone_lamp], hard: 0.4, blastRes: 0.4 };
 BLOCKS[56] = { name: 'Bookshelf', tiles: [T.planks, T.planks, T.bookshelf], hard: 1.5, tool: 'axe', blastRes: 1.5 };
 BLOCKS[57] = { name: 'Amethyst Block', tiles: [T.amethyst, T.amethyst, T.amethyst], hard: 1.5, tool: 'pickaxe', need: true, blastRes: 6 };
+/* Static water (no fluid simulation): the bucket fills a bounded pocket of
+   air with water blocks and the sponge removes them again. `liquid` makes
+   collision, raycasting and bot pathfinding treat it as empty space. */
+const WATER_BLOCK_ID = 58;
+BLOCKS[WATER_BLOCK_ID] = { name: 'Water', tiles: [T.water, T.water, T.water], hard: 0.05, trans: true, alpha: true, liquid: true, blastRes: 0 };
 /* Light-emitting blocks. `glow` is the self-lit strength used by the chunk
    shader, `power` / `range` drive the pooled point lights (see 08). */
 const BLOCK_LIGHT = {

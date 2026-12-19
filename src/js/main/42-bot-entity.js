@@ -334,6 +334,10 @@
       const team = free[i];
       const talent = talBag[i % talBag.length];
       const bot = new BotPlayer(team.name, i, diff, talent, nameBag[i % nameBag.length]);
+      if (typeof botLevelForDifficulty === 'function') {
+        bot.level = botLevelForDifficulty(diff);
+        if (bot.nameTagLvlEl) bot.nameTagLvlEl.textContent = 'Lv' + bot.level;
+      }
       const bSpec = getBotBridgeStyleSpec(bot);
       bots.push(bot);
       remotePlayers.push(bot);
